@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/app-shell';
@@ -54,19 +54,19 @@ interface Announcement {
 function DirectoryContent() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get('q') || '';
+  const initialType = searchParams.get('type') || 'all';
 
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [campuses, setCampuses] = useState<Campus[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [selectedCampus, setSelectedCampus] = useState<string>('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialType);
   const [search, setSearch] = useState<string>(initialQuery);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setSearch(searchParams.get('q') || '');
-  }, [searchParams]);
+  const initialTypeRef = useRef<string>(initialType);
+  const lastTypeRef = useRef<string>(initialType);
 
   const loadBusinesses = useCallback(async (campusId: string, type: string = 'all') => {
     try {
@@ -85,6 +85,28 @@ function DirectoryContent() {
     }
   }, []);
 
+  const handleCategoryChange = useCallback(
+    (categoryId: string) => {
+      lastTypeRef.current = categoryId;
+      setSelectedCategory(categoryId);
+      if (selectedCampus) {
+        loadBusinesses(selectedCampus, categoryId);
+      }
+    },
+    [selectedCampus, loadBusinesses]
+  );
+
+  useEffect(() => {
+    setSearch(searchParams.get('q') || '');
+  }, [searchParams]);
+
+  useEffect(() => {
+    const currentType = searchParams.get('type') || 'all';
+    if (lastTypeRef.current !== currentType) {
+      handleCategoryChange(currentType);
+    }
+  }, [searchParams, handleCategoryChange]);
+
   const loadInitialData = useCallback(async () => {
     try {
       setIsLoading(true);
@@ -97,7 +119,7 @@ function DirectoryContent() {
 
       if (activeCampus) {
         const [, annData] = await Promise.all([
-          loadBusinesses(activeCampus, 'all'),
+          loadBusinesses(activeCampus, initialTypeRef.current),
           apiClient<Announcement[]>(`/announcements?campusId=${activeCampus}`).catch(() => []),
         ]);
         setAnnouncements(annData);
@@ -121,13 +143,6 @@ function DirectoryContent() {
       apiClient<Announcement[]>(`/announcements?campusId=${campusId}`).catch(() => []),
     ]);
     setAnnouncements(annData);
-  };
-
-  const handleCategoryChange = (categoryId: string) => {
-    setSelectedCategory(categoryId);
-    if (selectedCampus) {
-      loadBusinesses(selectedCampus, categoryId);
-    }
   };
 
   const filteredBusinesses = businesses.filter((b) => {
