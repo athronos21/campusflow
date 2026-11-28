@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/app-shell';
@@ -11,11 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { apiClient } from '@/lib/api-client';
+import { MERCHANT_TYPES, getMerchantType } from '@/lib/merchant-categories';
 import {
   Megaphone,
-  Coffee,
-  Printer,
-  Laptop,
   MapPin,
   Search,
   CheckCircle2,
@@ -35,6 +33,7 @@ interface Business {
   name: string;
   description: string | null;
   status: string;
+  type: string;
   products: Product[];
 }
 
@@ -69,7 +68,24 @@ function DirectoryContent() {
     setSearch(searchParams.get('q') || '');
   }, [searchParams]);
 
-  const loadInitialData = async () => {
+  const loadBusinesses = useCallback(async (campusId: string, type: string = 'all') => {
+    try {
+      setIsLoading(true);
+      setLoadError(null);
+      const url =
+        type === 'all'
+          ? `/businesses?campusId=${campusId}`
+          : `/businesses?campusId=${campusId}&type=${type}`;
+      const bizData = await apiClient<Business[]>(url);
+      setBusinesses(bizData);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to load shops for this campus');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const loadInitialData = useCallback(async () => {
     try {
       setIsLoading(true);
       setLoadError(null);
@@ -80,63 +96,48 @@ function DirectoryContent() {
       setSelectedCampus(activeCampus);
 
       if (activeCampus) {
-        const [bizData, annData] = await Promise.all([
-          apiClient<Business[]>(`/businesses?campusId=${activeCampus}`),
+        const [, annData] = await Promise.all([
+          loadBusinesses(activeCampus, 'all'),
           apiClient<Announcement[]>(`/announcements?campusId=${activeCampus}`).catch(() => []),
         ]);
-        setBusinesses(bizData);
         setAnnouncements(annData);
+      } else {
+        setIsLoading(false);
       }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Unable to reach campus directory API');
-    } finally {
       setIsLoading(false);
     }
-  };
+  }, [loadBusinesses]);
 
   useEffect(() => {
     loadInitialData();
-  }, []);
+  }, [loadInitialData]);
 
   const handleCampusChange = async (campusId: string) => {
     setSelectedCampus(campusId);
-    try {
-      setIsLoading(true);
-      setLoadError(null);
-      const [bizData, annData] = await Promise.all([
-        apiClient<Business[]>(`/businesses?campusId=${campusId}`),
-        apiClient<Announcement[]>(`/announcements?campusId=${campusId}`).catch(() => []),
-      ]);
-      setBusinesses(bizData);
-      setAnnouncements(annData);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Unable to load shops for this campus');
-    } finally {
-      setIsLoading(false);
+    const [, annData] = await Promise.all([
+      loadBusinesses(campusId, selectedCategory),
+      apiClient<Announcement[]>(`/announcements?campusId=${campusId}`).catch(() => []),
+    ]);
+    setAnnouncements(annData);
+  };
+
+  const handleCategoryChange = (categoryId: string) => {
+    setSelectedCategory(categoryId);
+    if (selectedCampus) {
+      loadBusinesses(selectedCampus, categoryId);
     }
   };
 
   const filteredBusinesses = businesses.filter((b) => {
     const q = search.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
+    if (!q) return true;
+    return (
       b.name.toLowerCase().includes(q) ||
       (b.description && b.description.toLowerCase().includes(q)) ||
-      (b.products && b.products.some((p) => p.name.toLowerCase().includes(q)));
-
-    if (!matchesSearch) return false;
-
-    const hay = `${b.name} ${b.description || ''}`.toLowerCase();
-    if (selectedCategory === 'food') {
-      return hay.includes('cafe') || hay.includes('snack') || hay.includes('food') || hay.includes('restaurant') || hay.includes('buna');
-    }
-    if (selectedCategory === 'stationery') {
-      return hay.includes('print') || hay.includes('stationery') || hay.includes('book');
-    }
-    if (selectedCategory === 'tech') {
-      return hay.includes('tech') || hay.includes('electronic') || hay.includes('laptop') || hay.includes('phone') || hay.includes('repair');
-    }
-    return true;
+      (b.products && b.products.some((p) => p.name.toLowerCase().includes(q)))
+    );
   });
 
   return (
@@ -205,10 +206,8 @@ function DirectoryContent() {
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {[
-            { id: 'all', label: `All Merchants (${businesses.length})`, icon: null },
-            { id: 'food', label: 'Food & Cafeteria', icon: Coffee },
-            { id: 'stationery', label: 'Printing & Stationery', icon: Printer },
-            { id: 'tech', label: 'Tech & Electronics', icon: Laptop },
+            { id: 'all', label: 'All Merchants', icon: null },
+            ...MERCHANT_TYPES.map((t) => ({ id: t.id, label: t.label, icon: t.icon })),
           ].map((cat) => {
             const Icon = cat.icon;
             const active = selectedCategory === cat.id;
@@ -218,8 +217,8 @@ function DirectoryContent() {
                 type="button"
                 variant={active ? 'default' : 'outline'}
                 size="sm"
-                onClick={() => setSelectedCategory(cat.id)}
-                className="rounded-full"
+                onClick={() => handleCategoryChange(cat.id)}
+                className="rounded-full min-h-[44px] min-w-[44px]"
               >
                 {Icon && <Icon className="w-3.5 h-3.5 mr-1.5" />}
                 {cat.label}
@@ -238,7 +237,11 @@ function DirectoryContent() {
           title="Could not load campus directory"
           description={loadError}
           actionLabel="Retry"
-          onAction={loadInitialData}
+          onAction={
+            selectedCampus
+              ? () => loadBusinesses(selectedCampus, selectedCategory)
+              : loadInitialData
+          }
         />
       ) : filteredBusinesses.length === 0 ? (
         <EmptyState
@@ -248,58 +251,68 @@ function DirectoryContent() {
           actionLabel="Reset Filters"
           onAction={() => {
             setSearch('');
-            setSelectedCategory('all');
+            handleCategoryChange('all');
           }}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {filteredBusinesses.map((b) => (
-            <Card
-              key={b.id}
-              className="flex flex-col justify-between hover:border-primary/45 transition-colors p-5 sm:p-6"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <h2 className="font-display font-bold text-lg text-foreground">{b.name}</h2>
-                  <Badge variant="success" className="shrink-0">
-                    <CheckCircle2 className="w-3 h-3" /> VERIFIED
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
-                  {b.description || 'Verified campus partner providing student meals, beverages, and supplies.'}
-                </p>
-
-                {b.products && b.products.length > 0 && (
-                  <div className="space-y-1.5 mb-4 pt-3 border-t border-border">
-                    <span className="text-[11px] font-semibold text-muted-foreground block">
-                      Popular Items
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {b.products.slice(0, 4).map((p) => (
-                        <span
-                          key={p.id}
-                          className="inline-block text-[11px] bg-muted border border-border text-foreground px-2 py-0.5 rounded font-medium"
-                        >
-                          {p.name}
-                        </span>
-                      ))}
+          {filteredBusinesses.map((b) => {
+            const typeConfig = getMerchantType(b.type);
+            const TypeIcon = typeConfig.icon;
+            return (
+              <Card
+                key={b.id}
+                className="flex flex-col justify-between hover:border-primary/45 transition-colors p-5 sm:p-6"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <div className="space-y-1.5 min-w-0">
+                      <h2 className="font-display font-bold text-lg text-foreground">{b.name}</h2>
+                      <Badge className={`${typeConfig.color} border`}>
+                        <TypeIcon className="w-3 h-3 mr-1" />
+                        {typeConfig.label}
+                      </Badge>
                     </div>
+                    <Badge variant="success" className="shrink-0">
+                      <CheckCircle2 className="w-3 h-3" /> VERIFIED
+                    </Badge>
                   </div>
-                )}
-              </div>
+                  <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
+                    {b.description || 'Verified campus partner providing student meals, beverages, and supplies.'}
+                  </p>
 
-              <div className="pt-4 border-t border-border flex items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground font-medium">
-                  <MapPin className="w-3.5 h-3.5" /> Main Campus &bull; Bate
-                </span>
-                <Button size="sm" asChild>
-                  <Link href={`/shop/${b.id}`} className="inline-flex items-center gap-1">
-                    View Menu <ChevronRight className="w-3.5 h-3.5" />
-                  </Link>
-                </Button>
-              </div>
-            </Card>
-          ))}
+                  {b.products && b.products.length > 0 && (
+                    <div className="space-y-1.5 mb-4 pt-3 border-t border-border">
+                      <span className="text-[11px] font-semibold text-muted-foreground block">
+                        Popular Items
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {b.products.slice(0, 4).map((p) => (
+                          <span
+                            key={p.id}
+                            className="inline-block text-[11px] bg-muted border border-border text-foreground px-2 py-0.5 rounded font-medium"
+                          >
+                            {p.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 border-t border-border flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground font-medium">
+                    <MapPin className="w-3.5 h-3.5" /> Main Campus &bull; Bate
+                  </span>
+                  <Button size="sm" asChild>
+                    <Link href={`/shop/${b.id}`} className="inline-flex items-center gap-1">
+                      View Menu <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>
