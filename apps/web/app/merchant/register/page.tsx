@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/toast';
 import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { hasAdminAccess } from '@/lib/roles';
+import { MERCHANT_TYPES } from '@/lib/merchant-categories';
 import { CheckCircle, ArrowRight, ArrowLeft, Clock } from 'lucide-react';
 
 export default function MerchantRegisterPage() {
@@ -22,6 +23,7 @@ export default function MerchantRegisterPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [campusId, setCampusId] = useState('');
+  const [businessType, setBusinessType] = useState('');
   const [campuses, setCampuses] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -38,6 +40,7 @@ export default function MerchantRegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!businessType) return;
     try {
       setLoading(true);
       setError(null);
@@ -46,6 +49,7 @@ export default function MerchantRegisterPage() {
         method: 'POST',
         body: JSON.stringify({
           campusId,
+          type: businessType,
           name,
           description,
         }),
@@ -145,6 +149,48 @@ export default function MerchantRegisterPage() {
                 </div>
 
                 <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Business Type</Label>
+                  <div
+                    role="radiogroup"
+                    aria-label="Business Type"
+                    className="grid grid-cols-2 gap-2.5"
+                  >
+                    {MERCHANT_TYPES.map((t) => {
+                      const Icon = t.icon;
+                      const isSelected = businessType === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => setBusinessType(t.id)}
+                          className={`border rounded-xl p-3 cursor-pointer min-h-[44px] text-left transition-colors flex flex-col gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            isSelected
+                              ? 'border-primary bg-primary/5 ring-2 ring-primary'
+                              : 'border-border bg-card hover:border-primary/40 hover:bg-muted/40'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`inline-flex items-center justify-center w-7 h-7 rounded-lg border shrink-0 ${t.color}`}
+                            >
+                              <Icon className="w-3.5 h-3.5" />
+                            </span>
+                            <span className="text-xs font-semibold text-foreground leading-tight">
+                              {t.label}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground leading-snug">
+                            {t.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
                   <Label htmlFor="reg-name" className="text-xs font-semibold">Business Name</Label>
                   <Input
                     id="reg-name"
@@ -173,7 +219,7 @@ export default function MerchantRegisterPage() {
               </CardContent>
 
               <CardFooter className="flex flex-col gap-3 border-t border-border pt-4">
-                <Button type="submit" disabled={loading} className="w-full font-bold">
+                <Button type="submit" disabled={loading || !businessType} className="w-full font-bold">
                   {loading ? 'Submitting Application...' : 'Submit for Admin Approval'}
                 </Button>
                 <Link
