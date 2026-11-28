@@ -15,6 +15,7 @@ import { useAuth } from '@/lib/auth-context';
 import { apiClient } from '@/lib/api-client';
 import { formatETB } from '@/lib/utils';
 import { hasStudentAccess, hasMerchantAccess, hasAdminAccess, getPrimaryRoleLabel } from '@/lib/roles';
+import { MERCHANT_TYPES, getMerchantType } from '@/lib/merchant-categories';
 import {
   Bus,
   Coffee,
@@ -56,6 +57,7 @@ interface BusinessSummary {
   id: string;
   name: string;
   description: string | null;
+  type?: string;
   products?: { id: string; name: string; priceMinor: number | string }[];
 }
 
@@ -355,16 +357,38 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            {/* Verified Campus Shops */}
+            {/* Campus Services & Shops */}
+            <section className="rounded-xl border border-border bg-card p-5">
+              <h2 className="font-display text-base font-bold text-foreground mb-3">
+                Campus Services &amp; Shops
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {MERCHANT_TYPES.map((t) => {
+                  const Icon = t.icon;
+                  return (
+                    <Link
+                      key={t.id}
+                      href={`/directory?type=${t.id}`}
+                      className={`flex items-center gap-2.5 rounded-xl border p-3 min-h-[44px] hover:border-primary/40 transition-colors ${t.color}`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="text-xs font-semibold text-foreground">{t.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Verified Campus Merchants */}
             <Card>
               <CardHeader className="pb-3 flex-row items-center justify-between space-y-0 border-b border-border">
                 <div>
                   <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
                     <Coffee className="h-4 w-4 text-primary" />
-                    Verified Cafeterias &amp; Campus Shops
+                    Verified Campus Merchants
                   </h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Order ahead for pickup without waiting at the counter
+                    Browse verified shops, cafeterias, and service providers on campus.
                   </p>
                 </div>
                 <Link
@@ -402,7 +426,19 @@ export default function HomePage() {
                             <h3 className="font-display font-bold text-sm text-foreground leading-snug">
                               {biz.name}
                             </h3>
-                            <Badge variant="success" className="shrink-0">Verified</Badge>
+                            <div className="flex flex-wrap items-center justify-end gap-1">
+                              {biz.type && (() => {
+                                const tc = getMerchantType(biz.type);
+                                const TIcon = tc.icon;
+                                return (
+                                  <Badge className={`${tc.color} border shrink-0`}>
+                                    <TIcon className="w-3 h-3 mr-1" />
+                                    {tc.label}
+                                  </Badge>
+                                );
+                              })()}
+                              <Badge variant="success" className="shrink-0">Verified</Badge>
+                            </div>
                           </div>
                           <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
                             {biz.description || 'Verified Haramaya campus merchant serving student meals and essentials.'}
