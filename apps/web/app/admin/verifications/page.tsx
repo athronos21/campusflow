@@ -10,6 +10,7 @@ import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { useToast } from '@/components/ui/toast';
 import { apiClient } from '@/lib/api-client';
 import { ShieldCheck, CheckCircle2, User, Phone, Calendar, RefreshCw, Plus } from 'lucide-react';
+import { getMerchantType } from '@/lib/merchant-categories';
 
 interface PendingBusiness {
   id: string;
@@ -17,6 +18,7 @@ interface PendingBusiness {
   description: string | null;
   status: string;
   createdAt: string;
+  type?: string;
   owner?: {
     displayName: string;
     email: string | null;
@@ -125,6 +127,11 @@ export default function AdminVerificationsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="font-display font-bold text-foreground text-lg">{m.name}</h2>
                     <Badge variant="warning">PENDING REVIEW</Badge>
+                    {m.type && (() => {
+                      const tc = getMerchantType(m.type);
+                      const TIcon = tc.icon;
+                      return <Badge className={`${tc.color} border`}><TIcon className="w-3 h-3 mr-1" />{tc.label}</Badge>;
+                    })()}
                   </div>
                   <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
                     {m.description || 'No business description provided by applicant.'}
