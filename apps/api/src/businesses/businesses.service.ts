@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateBusinessDto, BusinessQueryDto } from '@campusflow/contracts';
-import { BusinessStatus } from '@prisma/client';
+import { BusinessStatus, BusinessType } from '@prisma/client';
 
 @Injectable()
 export class BusinessesService {
@@ -24,6 +24,7 @@ export class BusinessesService {
       where: {
         campusId: query.campusId,
         status: (query.status as BusinessStatus) || BusinessStatus.verified,
+        ...(query.type ? { type: query.type as BusinessType } : {}),
         ...(query.search
           ? {
               OR: [
@@ -67,6 +68,7 @@ export class BusinessesService {
         ownerId,
         name: dto.name,
         description: dto.description,
+        type: (dto.type as BusinessType) ?? BusinessType.shop,
         status: BusinessStatus.pending,
       },
     });
