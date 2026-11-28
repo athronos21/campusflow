@@ -34,6 +34,17 @@ enum BusinessStatus {
   suspended
 }
 
+enum BusinessType {
+  shop
+  lounge
+  supermarket
+  stationery
+  laundry
+  gym
+  barbershop_male
+  salon_female
+}
+
 enum BusinessStaffRole {
   manager
   staff
@@ -258,6 +269,7 @@ model Business {
   ownerId     String         @map("owner_id") @db.Uuid
   name        String
   description String?
+  type        BusinessType   @default(shop)
   status      BusinessStatus @default(pending)
   createdAt   DateTime       @default(now()) @map("created_at")
 

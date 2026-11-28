@@ -1,4 +1,4 @@
-import { PrismaClient, CampusRole, BusinessStatus } from '@prisma/client';
+import { PrismaClient, CampusRole, BusinessStatus, BusinessType } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
@@ -119,6 +119,7 @@ async function main() {
         ownerId: merchantUser.id,
         name: 'Haramaya Campus Cafe & Snack',
         description: 'Fresh coffee, snacks, breakfast, and fast food near Student Lounge.',
+        type: BusinessType.lounge,
         status: BusinessStatus.verified,
         products: {
           create: [
@@ -156,6 +157,7 @@ async function main() {
         ownerId: merchantUser.id,
         name: 'Afras Campus Stationery & Thesis Binding',
         description: 'Official academic printing, color photocopying, spiral and hardcover thesis binding.',
+        type: BusinessType.stationery,
         status: BusinessStatus.verified,
         products: {
           create: [
@@ -201,6 +203,7 @@ async function main() {
         ownerId: merchantUser.id,
         name: 'Haramaya Campus Tech & Electronics',
         description: 'Student laptop diagnostics, software reinstallation, phone repairs, and charger sales.',
+        type: BusinessType.shop,
         status: BusinessStatus.verified,
         products: {
           create: [
