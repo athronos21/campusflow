@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/app-shell';
@@ -65,8 +65,9 @@ function DirectoryContent() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const initialTypeRef = useRef<string>(initialType);
-  const lastTypeRef = useRef<string>(initialType);
+  useEffect(() => {
+    setSearch(searchParams.get('q') || '');
+  }, [searchParams]);
 
   const loadBusinesses = useCallback(async (campusId: string, type: string = 'all') => {
     try {
@@ -85,28 +86,6 @@ function DirectoryContent() {
     }
   }, []);
 
-  const handleCategoryChange = useCallback(
-    (categoryId: string) => {
-      lastTypeRef.current = categoryId;
-      setSelectedCategory(categoryId);
-      if (selectedCampus) {
-        loadBusinesses(selectedCampus, categoryId);
-      }
-    },
-    [selectedCampus, loadBusinesses]
-  );
-
-  useEffect(() => {
-    setSearch(searchParams.get('q') || '');
-  }, [searchParams]);
-
-  useEffect(() => {
-    const currentType = searchParams.get('type') || 'all';
-    if (lastTypeRef.current !== currentType) {
-      handleCategoryChange(currentType);
-    }
-  }, [searchParams, handleCategoryChange]);
-
   const loadInitialData = useCallback(async () => {
     try {
       setIsLoading(true);
@@ -116,10 +95,11 @@ function DirectoryContent() {
 
       const activeCampus = campusData[0]?.id || '';
       setSelectedCampus(activeCampus);
+      setSelectedCategory(initialType);
 
       if (activeCampus) {
         const [, annData] = await Promise.all([
-          loadBusinesses(activeCampus, initialTypeRef.current),
+          loadBusinesses(activeCampus, initialType),
           apiClient<Announcement[]>(`/announcements?campusId=${activeCampus}`).catch(() => []),
         ]);
         setAnnouncements(annData);
@@ -130,7 +110,7 @@ function DirectoryContent() {
       setLoadError(err instanceof Error ? err.message : 'Unable to reach campus directory API');
       setIsLoading(false);
     }
-  }, [loadBusinesses]);
+  }, [loadBusinesses, initialType]);
 
   useEffect(() => {
     loadInitialData();
@@ -143,6 +123,13 @@ function DirectoryContent() {
       apiClient<Announcement[]>(`/announcements?campusId=${campusId}`).catch(() => []),
     ]);
     setAnnouncements(annData);
+  };
+
+  const handleCategoryChange = (categoryId: string) => {
+    setSelectedCategory(categoryId);
+    if (selectedCampus) {
+      loadBusinesses(selectedCampus, categoryId);
+    }
   };
 
   const filteredBusinesses = businesses.filter((b) => {
