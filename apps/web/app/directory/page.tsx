@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/app-shell';
@@ -54,7 +54,11 @@ interface Announcement {
 function DirectoryContent() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get('q') || '';
-  const initialType = searchParams.get('type') || 'all';
+  const rawType = searchParams.get('type');
+  const initialType =
+    rawType && MERCHANT_TYPES.some((t) => t.id === rawType) ? rawType : 'all';
+
+  const requestSeqRef = useRef(0);
 
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [campuses, setCampuses] = useState<Campus[]>([]);
@@ -70,6 +74,7 @@ function DirectoryContent() {
   }, [searchParams]);
 
   const loadBusinesses = useCallback(async (campusId: string, type: string = 'all') => {
+    const seq = ++requestSeqRef.current;
     try {
       setIsLoading(true);
       setLoadError(null);
@@ -78,11 +83,15 @@ function DirectoryContent() {
           ? `/businesses?campusId=${campusId}`
           : `/businesses?campusId=${campusId}&type=${type}`;
       const bizData = await apiClient<Business[]>(url);
+      if (seq !== requestSeqRef.current) return;
       setBusinesses(bizData);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       setLoadError(err instanceof Error ? err.message : 'Unable to load shops for this campus');
     } finally {
-      setIsLoading(false);
+      if (seq === requestSeqRef.current) {
+        setIsLoading(false);
+      }
     }
   }, []);
 

@@ -6,7 +6,7 @@ import { CatalogService } from '../apps/api/src/catalog/catalog.service';
 import { OrdersService } from '../apps/api/src/orders/orders.service';
 import { signAccessToken, verifyAccessToken } from '../apps/api/src/common/auth-token';
 import { hasStudentAccess } from '../apps/web/lib/roles';
-import { BookingStatus, BusinessStatus, CampusRole, MembershipStatus, OrderStatus } from '@prisma/client';
+import { BookingStatus, BusinessStatus, BusinessType, CampusRole, MembershipStatus, OrderStatus } from '@prisma/client';
 import { NotFoundException, ForbiddenException } from '@nestjs/common';
 
 async function runServicesUnitTests() {
@@ -237,10 +237,19 @@ async function runServicesUnitTests() {
       },
     ],
   };
+  const capturedFindManyArgs: any[] = [];
+  const capturedCreateArgs: any[] = [];
   const bizMockPrisma: any = {
     business: {
-      findMany: async () => [sampleBizRow],
+      findMany: async (args: any) => {
+        capturedFindManyArgs.push(args);
+        return [sampleBizRow];
+      },
       findUnique: async () => sampleBizRow,
+      create: async (args: any) => {
+        capturedCreateArgs.push(args);
+        return { id: 'biz-new', ...args.data };
+      },
     },
   };
   const businessesService = new BusinessesService(bizMockPrisma);
@@ -255,6 +264,36 @@ async function runServicesUnitTests() {
   assert(
     parsedSingle?.products?.[0]?.priceMinor === 4500,
     'BusinessesService.findOne serializes BigInt product priceMinor to JSON number',
+  );
+
+  // Test 11b: BusinessesService.findAll type filter forwarding
+  assert(
+    capturedFindManyArgs[0]?.where?.type === undefined && !('type' in (capturedFindManyArgs[0]?.where ?? {})),
+    'BusinessesService.findAll omits where.type when query.type is omitted',
+  );
+  await businessesService.findAll({ type: 'lounge' } as any);
+  assert(
+    capturedFindManyArgs[1]?.where?.type === BusinessType.lounge,
+    'BusinessesService.findAll passes where.type === BusinessType.lounge when query.type is lounge',
+  );
+
+  // Test 11c: BusinessesService.register persists type and defaults to shop
+  await businessesService.register('user-2', {
+    campusId: 'campus-1',
+    name: 'Campus Press',
+    type: 'stationery',
+  });
+  assert(
+    capturedCreateArgs[0]?.data?.type === BusinessType.stationery,
+    'BusinessesService.register persists data.type === BusinessType.stationery when provided',
+  );
+  await businessesService.register('user-2', {
+    campusId: 'campus-1',
+    name: 'General Store',
+  } as any);
+  assert(
+    capturedCreateArgs[1]?.data?.type === BusinessType.shop,
+    'BusinessesService.register defaults data.type === BusinessType.shop when dto.type is omitted',
   );
 
   // Test 12: OrdersService.updateStatus serializes BigInt feeMinor and item unitPriceMinor

@@ -22,7 +22,7 @@ export class BusinessesService {
   async findAll(query: BusinessQueryDto) {
     const businesses = await this.prisma.business.findMany({
       where: {
-        campusId: query.campusId,
+        ...(query.campusId ? { campusId: query.campusId } : {}),
         status: (query.status as BusinessStatus) || BusinessStatus.verified,
         ...(query.type ? { type: query.type as BusinessType } : {}),
         ...(query.search

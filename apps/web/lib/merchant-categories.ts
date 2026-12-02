@@ -1,8 +1,9 @@
 import { Store, Coffee, ShoppingBag, Printer, Waves, Dumbbell, Scissors, Sparkles } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import type { BusinessType } from '@campusflow/contracts';
 
 export interface MerchantTypeConfig {
-  id: string;
+  id: BusinessType;
   label: string;
   description: string;
   icon: LucideIcon;

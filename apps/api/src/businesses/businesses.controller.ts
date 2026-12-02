@@ -1,7 +1,7 @@
-import { Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Post, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { BusinessesService } from './businesses.service';
-import { CreateBusinessDto, BusinessQueryDto } from '@campusflow/contracts';
+import { BusinessQuerySchema, CreateBusinessSchema } from '@campusflow/contracts';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser, AuthenticatedUser } from '../common/decorators/current-user.decorator';
 
@@ -12,8 +12,12 @@ export class BusinessesController {
 
   @Get()
   @ApiOperation({ summary: 'List or search verified campus businesses' })
-  async getBusinesses(@Query() query: BusinessQueryDto) {
-    return this.businessesService.findAll(query);
+  async getBusinesses(@Query() query: Record<string, unknown>) {
+    const parsed = BusinessQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((i) => i.message).join('; '));
+    }
+    return this.businessesService.findAll(parsed.data);
   }
 
   @Get(':id')
@@ -28,8 +32,12 @@ export class BusinessesController {
   @ApiOperation({ summary: 'Register a new campus business (pending verification)' })
   async registerBusiness(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: CreateBusinessDto,
+    @Body() dto: unknown,
   ) {
-    return this.businessesService.register(user.id, dto);
+    const parsed = CreateBusinessSchema.safeParse(dto);
+    if (!parsed.success) {
+      throw new BadRequestException(parsed.error.issues.map((i) => i.message).join('; '));
+    }
+    return this.businessesService.register(user.id, parsed.data);
   }
 }

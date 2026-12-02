@@ -23,7 +23,7 @@ export const CreateBusinessSchema = z.object({
 export type CreateBusinessDto = z.infer<typeof CreateBusinessSchema>;
 
 export const BusinessQuerySchema = z.object({
-  campusId: z.string().uuid(),
+  campusId: z.string().uuid().optional(),
   type: BusinessTypeEnum.optional(),
   status: z.enum(['pending', 'verified', 'rejected', 'suspended']).optional().default('verified'),
   search: z.string().optional(),

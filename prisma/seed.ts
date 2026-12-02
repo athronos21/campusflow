@@ -144,6 +144,12 @@ async function main() {
       },
     });
     console.log(`Pilot business seeded: ${business.name}`);
+  } else if (business.type === BusinessType.shop) {
+    business = await prisma.business.update({
+      where: { id: business.id },
+      data: { type: BusinessType.lounge },
+    });
+    console.log(`Updated business type to lounge: ${business.name}`);
   }
 
   let stationeryBiz = await prisma.business.findFirst({
@@ -190,6 +196,12 @@ async function main() {
       },
     });
     console.log(`Stationery business seeded: ${stationeryBiz.name}`);
+  } else if (stationeryBiz.type === BusinessType.shop) {
+    stationeryBiz = await prisma.business.update({
+      where: { id: stationeryBiz.id },
+      data: { type: BusinessType.stationery },
+    });
+    console.log(`Updated business type to stationery: ${stationeryBiz.name}`);
   }
 
   let techBiz = await prisma.business.findFirst({
