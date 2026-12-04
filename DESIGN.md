@@ -1,6 +1,28 @@
 # CampusFlow — Design System & Craft Guidelines
 
-## Design Language & Anti-AI Slop Rules
+> **Current world: "Digital Bate"** (2026-12-05). The flat "Daylight Ledger" look was replaced by an atmospheric, photo-forward system. Spec: `docs/superpowers/specs/2026-12-05-digital-bate-redesign-design.md`.
+
+## Digital Bate Additions (Web `globals.css` utilities)
+
+- **Canvas gradients:** `.bg-dawn` (`#FBF7F0→#F3EDE2`; dark `#0E1512→#131C17`) and `.bg-canopy` (`#14532D→#1E5631→#2E7D46`; dark `#14532D→#1B5E38→#237A45`).
+- **Surfaces:** `.glass` (blur 12px + saturate 1.4, 72% bg alpha) for sticky chrome; `.card-lift` (radius 1rem, `var(--card-shadow)` ambient shadow, hover `translateY(-2px)` + deeper shadow) applied to the shared `Card` primitive.
+- **Accents:** `--glow-ochre` `#B45309`, `--glow-sage` `#7FB5A3`, `--injera-gold` `#C89B3C`; `.ambient-glow-ochre` / `.ambient-glow-sage` radial utilities; `.badge-glow`.
+- **Atmosphere:** `.grain` (SVG noise overlay, hero surfaces only), `.hill-texture` (inline SVG contour layer, hidden <640px), `.no-scrollbar` for horizontal strips.
+- **Motion:** `@keyframes fade-rise` + `.animate-fade-rise` (240ms ease-out, `--stagger` delay var, mount-only). `prefers-reduced-motion` kill-switch unchanged.
+- **Primitives:** `Button` default/primary = `.bg-canopy` + `.text-on-canopy`, radius xl, `active:scale-[0.98]`; `Badge` = full pill; `Navbar` topbar = `.glass`.
+- **Signature components:** `components/hero-band.tsx` — `HeroBand` (dawn hero, time-aware greeting, glass search pill, hill SVG), `ServiceConstellation` (photo tiles over `/uploads/products/*` with icon fallback), `HappeningNowStrip` (glass chips: announcements + departures).
+
+## Mobile (`apps/mobile`) Digital Bate tokens
+
+- `AppColors.canopyGradient` / `darkCanopyGradient`, `dawnGradient`, `glowOchre`, `glowSage`, `injeraGold`.
+- `AppColors.ambientShadow` / `darkAmbientShadow` — soft 1px + deep 32px ambient pair for cards.
+- `AppTheme`: card radius 18, control radius 14, dark theme accents moved off indigo onto palette colors.
+- `widgets/canopy_button.dart` — gradient primary CTA (`CanopyButton`).
+- `core/utils/media_url.dart` — `resolveMediaUrl()` mirrors web `/uploads` resolution; `Product.imageUrl` parsed in `models/product.dart`.
+
+---
+
+## Design Language & Anti-AI Slop Rules (original charter, still binding)
 CampusFlow rejects generic "AI slop" (random gradient cards, illegible low-contrast text, oversized floating rounded blobs, nested containers without clear hierarchy). Every visual element must serve student speed and sunlight clarity.
 
 ---
