@@ -11,9 +11,10 @@ import { Badge } from '@/components/ui/badge';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { useToast } from '@/components/ui/toast';
 import { formatETB } from '@/lib/utils';
-import { apiClient, resolveMediaUrl } from '@/lib/api-client';
+import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
+import { ProductCard } from '@/components/product-card';
 import { ShoppingCart, CheckCircle2, ChevronLeft, Plus, Minus, Store, AlertCircle } from 'lucide-react';
 
 interface Product {
@@ -23,28 +24,6 @@ interface Product {
   priceMinor: number | string;
   isAvailable: boolean;
   imageUrl?: string | null;
-}
-
-function ProductThumbnail({ imageUrl, name }: { imageUrl?: string | null; name: string }) {
-  const [hasError, setHasError] = useState(false);
-  const src = resolveMediaUrl(imageUrl);
-
-  if (!src || hasError) {
-    return (
-      <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-2xl bg-canopy flex items-center justify-center shrink-0 text-on-canopy/80">
-        <Store className="w-8 h-8" />
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src={src}
-      alt={name}
-      onError={() => setHasError(true)}
-      className="w-24 h-24 sm:w-32 sm:h-32 rounded-2xl object-cover border border-border shrink-0 bg-muted"
-    />
-  );
 }
 
 interface Business {
@@ -112,6 +91,7 @@ export default function ShopDetailPage() {
         id: product.id,
         name: product.name,
         priceMinor: product.priceMinor,
+        imageUrl: product.imageUrl ?? null,
         businessId: business.id,
         businessName: business.name,
         campusId: business.campusId,
@@ -230,64 +210,58 @@ export default function ShopDetailPage() {
                   description="This merchant hasn't published active menu items yet."
                 />
               ) : (
-                business.products.map((product) => {
-                  const qty = getProductQty(product.id);
-                  const available = product.isAvailable !== false;
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {business.products.map((product) => {
+                    const qty = getProductQty(product.id);
+                    const available = product.isAvailable !== false;
 
-                  return (
-                    <Card
-                      key={product.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5"
-                    >
-                      <div className="flex items-start sm:items-center gap-4 min-w-0">
-                        <ProductThumbnail imageUrl={product.imageUrl} name={product.name} />
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-display font-bold text-foreground text-base">
-                              {product.name}
-                            </h3>
-                            {!available && <Badge variant="muted">Sold Out</Badge>}
-                          </div>
-                          {product.description && (
-                            <p className="text-xs text-muted-foreground leading-relaxed">{product.description}</p>
-                          )}
-                          <div className="font-mono font-bold text-primary text-sm pt-1 tabular-nums">
-                            {formatETB(product.priceMinor)}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                        {qty > 0 && (
+                    return (
+                      <ProductCard
+                        key={product.id}
+                        imageUrl={product.imageUrl}
+                        name={product.name}
+                        description={product.description}
+                        priceMinor={product.priceMinor}
+                        badge={
+                          !available ? (
+                            <Badge variant="muted" className="bg-card/90">Sold Out</Badge>
+                          ) : undefined
+                        }
+                        action={
                           <div className="flex items-center gap-1.5">
+                            {qty > 0 && (
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="icon"
+                                  aria-label={`Decrease quantity of ${product.name}`}
+                                  onClick={() => updateQuantity(product.id, -1)}
+                                  className="h-8 w-8"
+                                >
+                                  <Minus className="w-3.5 h-3.5" />
+                                </Button>
+                                <span className="w-5 text-center font-mono text-sm font-bold tabular-nums">
+                                  {qty}
+                                </span>
+                              </div>
+                            )}
                             <Button
                               type="button"
-                              variant="outline"
-                              size="icon"
-                              aria-label={`Decrease quantity of ${product.name}`}
-                              onClick={() => updateQuantity(product.id, -1)}
+                              size="sm"
+                              disabled={!available}
+                              aria-label={qty > 0 ? `Increase quantity of ${product.name}` : `Add ${product.name} to cart`}
+                              onClick={() => handleAddItem(product)}
+                              className="h-9 px-3"
                             >
-                              <Minus className="w-4 h-4" />
+                              <Plus className="w-4 h-4" />
                             </Button>
-                            <span className="font-mono font-bold text-foreground w-7 text-center text-sm tabular-nums">
-                              {qty}
-                            </span>
                           </div>
-                        )}
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={!available}
-                          aria-label={qty > 0 ? `Increase quantity of ${product.name}` : `Add ${product.name} to cart`}
-                          onClick={() => handleAddItem(product)}
-                        >
-                          <Plus className="w-4 h-4 mr-1" />
-                          {qty > 0 ? 'Add' : 'Add to Cart'}
-                        </Button>
-                      </div>
-                    </Card>
-                  );
-                })
+                        }
+                      />
+                    );
+                  })}
+                </div>
               )}
             </div>
 

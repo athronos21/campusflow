@@ -2,6 +2,7 @@ export interface CartItem {
   id: string;
   name: string;
   priceMinor: number | string;
+  imageUrl?: string | null;
   quantity: number;
   businessId: string;
   businessName: string;

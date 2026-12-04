@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { EmptyState } from '@/components/ui/state-views';
 import { useToast } from '@/components/ui/toast';
 import { formatETB } from '@/lib/utils';
+import { resolveMediaUrl } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
 import { apiClient } from '@/lib/api-client';
@@ -26,6 +27,29 @@ import {
   Plus,
   Minus,
 } from 'lucide-react';
+
+function CartItemThumb({ imageUrl, name }: { imageUrl?: string | null; name: string }) {
+  const [hasError, setHasError] = useState(false);
+  const src = resolveMediaUrl(imageUrl);
+
+  if (!src || hasError) {
+    return (
+      <div className="h-14 w-14 rounded-xl bg-canopy flex items-center justify-center shrink-0 text-on-canopy/80">
+        <Coffee className="w-5 h-5" />
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={name}
+      onError={() => setHasError(true)}
+      className="h-14 w-14 rounded-xl object-cover border border-border shrink-0 bg-muted"
+    />
+  );
+}
 
 export default function CartPage() {
   const router = useRouter();
@@ -151,12 +175,15 @@ export default function CartPage() {
                   const lineTotal = Number(item.priceMinor) * item.quantity;
                   return (
                     <div key={item.id} className="p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
-                      <div className="min-w-0 flex-1">
-                        <h3 className="font-display font-bold text-foreground text-sm sm:text-base truncate">
-                          {item.name}
-                        </h3>
-                        <div className="font-mono text-xs text-muted-foreground mt-0.5 tabular-nums">
-                          {formatETB(item.priceMinor)} each
+                      <div className="min-w-0 flex-1 flex items-center gap-3">
+                        <CartItemThumb imageUrl={item.imageUrl} name={item.name} />
+                        <div className="min-w-0">
+                          <h3 className="font-display font-bold text-foreground text-sm sm:text-base truncate">
+                            {item.name}
+                          </h3>
+                          <div className="font-mono text-xs text-muted-foreground mt-0.5 tabular-nums">
+                            {formatETB(item.priceMinor)} each
+                          </div>
                         </div>
                       </div>
 

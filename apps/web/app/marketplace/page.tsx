@@ -3,9 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { PageHeader } from '@/components/layout/page-header';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { ProductCard } from '@/components/product-card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -18,7 +18,6 @@ import {
 } from '@/components/ui/dialog';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { useToast } from '@/components/ui/toast';
-import { formatETB } from '@/lib/utils';
 import { apiClient } from '@/lib/api-client';
 import { Tag, Book, Smartphone, Bed, PenTool, Phone, Search, Plus } from 'lucide-react';
 
@@ -28,6 +27,7 @@ interface MarketplaceItem {
   category: 'textbooks' | 'electronics' | 'dorm' | 'stationery';
   priceMinor: number | string;
   condition: 'Like New' | 'Good' | 'Fair';
+  imageUrl?: string | null;
   sellerName: string;
   sellerDorm: string;
   phone: string;
@@ -62,6 +62,7 @@ export default function MarketplacePage() {
             name: string;
             priceMinor: number | string;
             description?: string;
+            imageUrl?: string | null;
             createdAt: string;
             category?: { slug?: string };
             business?: { name?: string };
@@ -112,6 +113,7 @@ export default function MarketplacePage() {
               category: cat,
               priceMinor: p.priceMinor,
               condition: 'Like New',
+              imageUrl: p.imageUrl ?? null,
               sellerName: p.business?.name || 'Campus Student Seller',
               sellerDorm: 'Student Dormitory, Main Campus',
               phone: '+251 91 122 3344',
@@ -155,6 +157,7 @@ export default function MarketplacePage() {
       category,
       priceMinor,
       condition,
+      imageUrl: null,
       sellerName,
       sellerDorm,
       phone,
@@ -173,21 +176,6 @@ export default function MarketplacePage() {
     setPriceETB('');
     setSellerName('');
     setDescription('');
-  };
-
-  const getCategoryIcon = (cat: string) => {
-    switch (cat) {
-      case 'textbooks':
-        return <Book className="w-4 h-4 text-primary" />;
-      case 'electronics':
-        return <Smartphone className="w-4 h-4 text-teal-700" />;
-      case 'dorm':
-        return <Bed className="w-4 h-4 text-secondary" />;
-      case 'stationery':
-        return <PenTool className="w-4 h-4 text-emerald-700" />;
-      default:
-        return <Tag className="w-4 h-4 text-muted-foreground" />;
-    }
   };
 
   return (
@@ -256,49 +244,28 @@ export default function MarketplacePage() {
             onAction={() => setIsModalOpen(true)}
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {filteredItems.map((item) => (
-              <Card key={item.id} className="flex flex-col justify-between p-5">
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="p-2 rounded-lg bg-muted border border-border shrink-0">
-                      {getCategoryIcon(item.category)}
-                    </span>
-                    <Badge variant="outline">{item.condition}</Badge>
-                  </div>
-
-                  <h2 className="font-display font-bold text-base text-foreground leading-snug mb-1">
-                    {item.title}
-                  </h2>
-                  <p className="text-xs text-muted-foreground line-clamp-3 mb-4 leading-relaxed">
-                    {item.description}
-                  </p>
-                </div>
-
-                <div className="pt-3 border-t border-border space-y-3">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-mono text-lg font-black text-foreground tabular-nums">
-                      {formatETB(item.priceMinor)}
-                    </span>
-                    <span className="text-[11px] text-muted-foreground truncate">{item.sellerDorm}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium min-w-0">
-                      <span className="w-6 h-6 rounded-full bg-muted border border-border flex items-center justify-center text-[10px] font-bold text-foreground shrink-0">
-                        {(item.sellerName.trim()[0] || 'S').toUpperCase()}
-                      </span>
-                      <span className="truncate">{item.sellerName}</span>
-                    </div>
-
-                    <Button asChild size="sm" variant="outline">
-                      <a href={`tel:${item.phone}`}>
-                        <Phone className="w-3.5 h-3.5 mr-1.5 text-primary" /> Call Seller
-                      </a>
-                    </Button>
-                  </div>
-                </div>
-              </Card>
+              <ProductCard
+                key={item.id}
+                imageUrl={item.imageUrl}
+                name={item.title}
+                description={item.description}
+                priceMinor={item.priceMinor}
+                badge={
+                  <Badge variant="secondary" className="bg-card/90 text-[11px]">
+                    {item.condition}
+                  </Badge>
+                }
+                meta={`${item.sellerName} · ${item.sellerDorm}`}
+                action={
+                  <Button asChild size="sm" variant="outline" className="h-9 px-3">
+                    <a href={`tel:${item.phone}`}>
+                      <Phone className="w-3.5 h-3.5 mr-1.5 text-primary" /> Call
+                    </a>
+                  </Button>
+                }
+              />
             ))}
           </div>
         )}

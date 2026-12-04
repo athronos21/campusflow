@@ -28,22 +28,30 @@ interface Product {
   imageUrl?: string | null;
 }
 
-function PopularItemPill({ product }: { product: Product }) {
+function ProductPhotoTile({ product }: { product: Product }) {
   const [hasError, setHasError] = useState(false);
   const src = resolveMediaUrl(product.imageUrl);
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 border border-border text-foreground px-2.5 py-1 text-[11px] font-medium">
-      {src && !hasError && (
+    <div
+      title={product.name}
+      className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-border bg-muted"
+    >
+      {src && !hasError ? (
+        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={src}
-          alt=""
+          alt={product.name}
+          loading="lazy"
           onError={() => setHasError(true)}
-          className="w-6 h-6 rounded-md object-cover shrink-0"
+          className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
         />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center bg-canopy text-on-canopy/70">
+          <Store className="h-6 w-6" />
+        </div>
       )}
-      <span>{product.name}</span>
-    </span>
+    </div>
   );
 }
 
@@ -313,13 +321,13 @@ function DirectoryContent() {
                   </p>
 
                   {b.products && b.products.length > 0 && (
-                    <div className="space-y-1.5 mb-4 pt-3 border-t border-border">
-                      <span className="text-[11px] font-semibold text-muted-foreground block">
+                    <div className="mb-4 pt-3 border-t border-border">
+                      <span className="text-[11px] font-semibold text-muted-foreground block mb-2">
                         Popular Items
                       </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {b.products.slice(0, 4).map((p) => (
-                          <PopularItemPill key={p.id} product={p} />
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        {b.products.slice(0, 8).map((p) => (
+                          <ProductPhotoTile key={p.id} product={p} />
                         ))}
                       </div>
                     </div>
