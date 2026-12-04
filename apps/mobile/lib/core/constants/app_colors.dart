@@ -39,6 +39,30 @@ class AppColors {
   static Color getBorder(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? const Color(0xFF292524) : border;
 
+  // Digital Bate atmosphere accents
+  static const Color glowOchre = Color(0xFFB45309); // Harar Ochre glow
+  static const Color glowSage = Color(0xFF7FB5A3); // Bate sage
+  static const Color injeraGold = Color(0xFFC89B3C); // Injera gold highlight
+
+  // Digital Bate gradients
+  static const LinearGradient dawnGradient = LinearGradient(
+    colors: [Color(0xFFFBF7F0), Color(0xFFF3EDE2)],
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+  );
+
+  static const LinearGradient canopyGradient = LinearGradient(
+    colors: [Color(0xFF14532D), Color(0xFF1E5631), Color(0xFF2E7D46)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient darkCanopyGradient = LinearGradient(
+    colors: [Color(0xFF14532D), Color(0xFF1B5E38), Color(0xFF237A45)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
   // Daylight Ledger Gradients
   static const LinearGradient heroGradient = LinearGradient(
     colors: [Color(0xFF052E16), Color(0xFF14532D)],
@@ -64,6 +88,33 @@ class AppColors {
       color: const Color(0xFF161815).withValues(alpha: 0.04),
       blurRadius: 10,
       offset: const Offset(0, 4),
+    ),
+  ];
+
+  // Digital Bate ambient card shadow
+  static List<BoxShadow> ambientShadow = [
+    BoxShadow(
+      color: const Color(0xFF161815).withValues(alpha: 0.05),
+      blurRadius: 2,
+      offset: const Offset(0, 1),
+    ),
+    BoxShadow(
+      color: const Color(0xFF161815).withValues(alpha: 0.14),
+      blurRadius: 32,
+      offset: const Offset(0, 12),
+    ),
+  ];
+
+  static List<BoxShadow> darkAmbientShadow = [
+    BoxShadow(
+      color: Colors.black.withValues(alpha: 0.3),
+      blurRadius: 2,
+      offset: const Offset(0, 1),
+    ),
+    BoxShadow(
+      color: Colors.black.withValues(alpha: 0.5),
+      blurRadius: 32,
+      offset: const Offset(0, 12),
     ),
   ];
 
