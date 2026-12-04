@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/media_url.dart';
 import '../../models/business.dart';
 import '../../services/business_service.dart';
 import '../../widgets/ai_assistant_sheet.dart';
@@ -89,9 +90,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     SliverToBoxAdapter(
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                        decoration: const BoxDecoration(
-                          gradient: AppColors.heroGradient,
-                          borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+                        decoration: BoxDecoration(
+                          gradient: Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.darkCanopyGradient
+                              : AppColors.canopyGradient,
+                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,7 +177,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 14),
+                            Text(
+                              _isAmharic ? 'የካምፓስዎ ቀጥታ፣ በእጅዎ ላይ' : 'Your campus, alive.',
+                              style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: -0.5),
+                            ),
+                            const SizedBox(height: 12),
 
                             // Floating Modern Search Input
                             Container(
@@ -319,6 +327,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               color: isDark ? color.withValues(alpha: 0.15) : bg,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: color.withValues(alpha: isDark ? 0.3 : 0.15)),
+              boxShadow: AppColors.softShadow,
             ),
             child: Icon(icon, color: isDark ? Colors.white : color, size: 28),
           ),
@@ -330,12 +339,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   Widget _buildModernBusinessCard(BuildContext context, Business business) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final photoUrl = business.products.isNotEmpty
+        ? resolveMediaUrl(business.products.first.imageUrl)
+        : null;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: AppColors.getSurface(context),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: AppColors.softShadow,
+        boxShadow: isDark ? AppColors.darkAmbientShadow : AppColors.ambientShadow,
         border: Border.all(color: AppColors.getBorder(context)),
       ),
       child: InkWell(
@@ -343,11 +357,32 @@ class _ExploreScreenState extends State<ExploreScreen> {
         onTap: () {
           Navigator.push(context, MaterialPageRoute(builder: (context) => ShopDetailScreen(business: business)));
         },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (photoUrl != null)
+              ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
+                child: Image.network(
+                  photoUrl,
+                  height: 140,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    height: 140,
+                    width: double.infinity,
+                    color: AppColors.primaryLight,
+                    child: const Center(
+                      child: Icon(Icons.storefront_rounded, color: AppColors.primary, size: 36),
+                    ),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               Row(
                 children: [
                   Container(
@@ -400,20 +435,23 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                 ],
               ),
-            ],
-          ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildPlaceholderCard(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: AppColors.getSurface(context),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: AppColors.softShadow,
+        boxShadow: isDark ? AppColors.darkAmbientShadow : AppColors.ambientShadow,
         border: Border.all(color: AppColors.getBorder(context)),
       ),
       child: Padding(

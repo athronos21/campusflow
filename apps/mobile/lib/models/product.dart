@@ -7,6 +7,7 @@ class Product {
   final int priceMinor;
   final String currency;
   final bool isAvailable;
+  final String? imageUrl;
 
   Product({
     required this.id,
@@ -17,6 +18,7 @@ class Product {
     required this.priceMinor,
     this.currency = 'ETB',
     this.isAvailable = true,
+    this.imageUrl,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) {
@@ -31,6 +33,7 @@ class Product {
           : int.tryParse(json['priceMinor'].toString()) ?? 0,
       currency: json['currency'] ?? 'ETB',
       isAvailable: json['isAvailable'] ?? true,
+      imageUrl: json['imageUrl'],
     );
   }
 }
