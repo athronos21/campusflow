@@ -33,13 +33,13 @@ function PopularItemPill({ product }: { product: Product }) {
   const src = resolveMediaUrl(product.imageUrl);
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] bg-muted border border-border text-foreground px-2 py-0.5 rounded font-medium">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 border border-border text-foreground px-2.5 py-1 text-[11px] font-medium">
       {src && !hasError && (
         <img
           src={src}
           alt=""
           onError={() => setHasError(true)}
-          className="w-4 h-4 rounded-sm object-cover shrink-0"
+          className="w-6 h-6 rounded-md object-cover shrink-0"
         />
       )}
       <span>{product.name}</span>
@@ -293,7 +293,7 @@ function DirectoryContent() {
             return (
               <Card
                 key={b.id}
-                className="flex flex-col justify-between hover:border-primary/45 transition-colors p-5 sm:p-6"
+                className="flex flex-col justify-between p-5 sm:p-6"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2">

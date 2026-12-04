@@ -211,15 +211,15 @@ export default function HousingPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {filteredListings.map((listing) => (
-                <Card key={listing.id} className="overflow-hidden flex flex-col justify-between">
+                <Card key={listing.id} className="overflow-hidden flex flex-col justify-between group">
                   <div>
-                    <div className="relative h-36 bg-gradient-to-br from-muted to-accent/50 w-full overflow-hidden border-b border-border">
+                    <div className="relative aspect-[16/10] bg-gradient-to-br from-muted to-accent/50 w-full overflow-hidden border-b border-border">
                       {resolveMediaUrl(listing.imageUrl) ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
                           src={resolveMediaUrl(listing.imageUrl)!}
                           alt={listing.title}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-muted-foreground">
@@ -247,24 +247,30 @@ export default function HousingPage() {
                         {listing.description || 'Secure student room within walking distance to campus gates.'}
                       </p>
 
-                      <div className="flex flex-wrap items-center gap-3 pt-2 text-xs border-t border-border">
+                      <div className="flex flex-wrap items-center gap-2 pt-2 text-xs border-t border-border">
                         <span
-                          className={`flex items-center gap-1 ${
-                            listing.hasWater ? 'text-teal-800 dark:text-teal-300 font-semibold' : 'text-muted-foreground/80 line-through'
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${
+                            listing.hasWater
+                              ? 'bg-[#7FB5A3]/15 text-teal-800 dark:text-teal-300 font-semibold'
+                              : 'bg-muted text-muted-foreground/80 line-through'
                           }`}
                         >
                           <Droplets className="w-3.5 h-3.5" /> Water
                         </span>
                         <span
-                          className={`flex items-center gap-1 ${
-                            listing.hasElectricity ? 'text-amber-800 dark:text-amber-300 font-semibold' : 'text-muted-foreground/80 line-through'
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${
+                            listing.hasElectricity
+                              ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 font-semibold'
+                              : 'bg-muted text-muted-foreground/80 line-through'
                           }`}
                         >
                           <Zap className="w-3.5 h-3.5" /> Power
                         </span>
                         <span
-                          className={`flex items-center gap-1 ${
-                            listing.hasWifi ? 'text-primary font-semibold' : 'text-muted-foreground/80 line-through'
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${
+                            listing.hasWifi
+                              ? 'bg-primary/10 text-primary font-semibold'
+                              : 'bg-muted text-muted-foreground/80 line-through'
                           }`}
                         >
                           <Wifi className="w-3.5 h-3.5" /> WiFi

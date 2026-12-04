@@ -31,8 +31,8 @@ function ProductThumbnail({ imageUrl, name }: { imageUrl?: string | null; name: 
 
   if (!src || hasError) {
     return (
-      <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg bg-muted border border-border flex items-center justify-center shrink-0 text-muted-foreground">
-        <Store className="w-6 h-6" />
+      <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-2xl bg-canopy flex items-center justify-center shrink-0 text-on-canopy/80">
+        <Store className="w-8 h-8" />
       </div>
     );
   }
@@ -42,7 +42,7 @@ function ProductThumbnail({ imageUrl, name }: { imageUrl?: string | null; name: 
       src={src}
       alt={name}
       onError={() => setHasError(true)}
-      className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg object-cover border border-border shrink-0 bg-muted"
+      className="w-24 h-24 sm:w-32 sm:h-32 rounded-2xl object-cover border border-border shrink-0 bg-muted"
     />
   );
 }
