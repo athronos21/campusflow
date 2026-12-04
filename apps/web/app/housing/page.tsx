@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { PageHeader } from '@/components/layout/page-header';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveMediaUrl } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -214,10 +214,10 @@ export default function HousingPage() {
                 <Card key={listing.id} className="overflow-hidden flex flex-col justify-between">
                   <div>
                     <div className="relative h-36 bg-gradient-to-br from-muted to-accent/50 w-full overflow-hidden border-b border-border">
-                      {listing.imageUrl ? (
+                      {resolveMediaUrl(listing.imageUrl) ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
-                          src={listing.imageUrl}
+                          src={resolveMediaUrl(listing.imageUrl)!}
                           alt={listing.title}
                           className="w-full h-full object-cover"
                         />

@@ -249,6 +249,23 @@ async function main() {
     console.log(`Tech repair business seeded: ${techBiz.name}`);
   }
 
+  // Backfill product photos for databases seeded before imageUrl support
+  const productPhotoBackfill: Array<{ name: string; imageUrl: string }> = [
+    { name: 'Special Buna (Coffee)', imageUrl: '/uploads/products/buna.jpg' },
+    { name: 'Ful with Egg and Bread', imageUrl: '/uploads/products/ful-egg-bread.jpg' },
+    { name: 'A4 Double-Sided Thesis Printing & Spiral Binding', imageUrl: '/uploads/products/thesis-binding.jpg' },
+    { name: 'Casio Scientific Calculator FX-991ES', imageUrl: '/uploads/products/casio-calculator.jpg' },
+    { name: 'Examination Pen & Highlighter 5-Pack', imageUrl: '/uploads/products/exam-pens.jpg' },
+    { name: 'Laptop OS & Software Diagnostics', imageUrl: '/uploads/products/laptop-diagnostics.jpg' },
+    { name: 'Fast Charging USB-C Data Cable (65W)', imageUrl: '/uploads/products/usbc-cable.jpg' },
+  ];
+  for (const item of productPhotoBackfill) {
+    await prisma.product.updateMany({
+      where: { name: item.name, imageUrl: null },
+      data: { imageUrl: item.imageUrl },
+    });
+  }
+
   // 5. Create Welcome Announcement
   const existingAnnouncement = await prisma.announcement.findFirst({
     where: { campusId: haramaya.id, title: 'Welcome to CampusFlow Pilot at Haramaya University!' },
@@ -429,6 +446,7 @@ async function main() {
           hasWifi: true,
           contactPhone: '+251911223344',
           isAvailable: true,
+          imageUrl: '/uploads/housing/room-bate.jpg',
         },
         {
           campusId: haramaya.id,
@@ -444,10 +462,21 @@ async function main() {
           hasWifi: false,
           contactPhone: '+251911223344',
           isAvailable: true,
+          imageUrl: '/uploads/housing/apartment-bate.jpg',
         },
       ],
     });
   }
+
+  // Backfill housing listing photos for databases seeded before imageUrl support
+  await prisma.housingListing.updateMany({
+    where: { campusId: haramaya.id, title: 'Furnished Student Room near Gate 2, Bate', imageUrl: null },
+    data: { imageUrl: '/uploads/housing/room-bate.jpg' },
+  });
+  await prisma.housingListing.updateMany({
+    where: { campusId: haramaya.id, title: '2-Bed Shared Student Apartment, Bate Center', imageUrl: null },
+    data: { imageUrl: '/uploads/housing/apartment-bate.jpg' },
+  });
 
   // 8. Create Campus Events (Service 06)
   console.log('Seeding Campus Events & Hackathons...');
