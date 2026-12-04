@@ -48,6 +48,7 @@ export class CatalogService {
         categoryId: dto.categoryId,
         name: dto.name,
         description: dto.description,
+        imageUrl: dto.imageUrl,
         priceMinor: BigInt(dto.priceMinor),
         currency: dto.currency || 'ETB',
         stockQuantity: dto.stockQuantity,
@@ -62,6 +63,15 @@ export class CatalogService {
     const product = await this.prisma.product.update({
       where: { id },
       data: { isAvailable },
+    });
+
+    return serializeProduct(product);
+  }
+
+  async updatePhoto(id: string, imageUrl: string) {
+    const product = await this.prisma.product.update({
+      where: { id },
+      data: { imageUrl },
     });
 
     return serializeProduct(product);

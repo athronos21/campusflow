@@ -316,6 +316,7 @@ model Product {
   categoryId    String?  @map("category_id") @db.Uuid
   name          String
   description   String?
+  imageUrl      String?  @map("image_url")
   priceMinor    BigInt   @map("price_minor")
   currency      String   @default("ETB") @db.Char(3)
   stockQuantity Int?     @map("stock_quantity")

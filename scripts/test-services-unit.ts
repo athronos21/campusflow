@@ -4,6 +4,7 @@ import { ModerationService } from '../apps/api/src/moderation/moderation.service
 import { BusinessesService } from '../apps/api/src/businesses/businesses.service';
 import { CatalogService } from '../apps/api/src/catalog/catalog.service';
 import { OrdersService } from '../apps/api/src/orders/orders.service';
+import { CreateProductSchema } from '@campusflow/contracts';
 import { signAccessToken, verifyAccessToken } from '../apps/api/src/common/auth-token';
 import { hasStudentAccess } from '../apps/web/lib/roles';
 import { BookingStatus, BusinessStatus, BusinessType, CampusRole, MembershipStatus, OrderStatus } from '@prisma/client';
@@ -372,7 +373,7 @@ async function runServicesUnitTests() {
         name: 'Sambusa',
         priceMinor: BigInt(2500),
         currency: 'ETB',
-        isAvailable: data.isAvailable,
+        ...data,
       }),
     },
   };
@@ -391,6 +392,30 @@ async function runServicesUnitTests() {
   const toggledProd = await catalogService.toggleAvailability('prod-cat-1', false);
   const parsedToggled = JSON.parse(JSON.stringify(toggledProd));
   assert(parsedToggled?.priceMinor === 2500, 'CatalogService.toggleAvailability serializes BigInt priceMinor to number');
+
+  // Test 15: Product photo validation & CatalogService imageUrl support
+  const missingPhoto = CreateProductSchema.safeParse({ name: 'Buna', priceMinor: 2500 });
+  assert(!missingPhoto.success, 'CreateProductSchema rejects missing imageUrl');
+
+  const emptyPhoto = CreateProductSchema.safeParse({ name: 'Buna', priceMinor: 2500, imageUrl: '' });
+  assert(!emptyPhoto.success, 'CreateProductSchema rejects empty imageUrl');
+
+  const validWithPhoto = CreateProductSchema.safeParse({
+    name: 'Buna',
+    priceMinor: 2500,
+    imageUrl: '/uploads/buna.jpg',
+  });
+  assert(validWithPhoto.success, 'CreateProductSchema accepts valid imageUrl');
+
+  const createdWithPhoto = await catalogService.createProduct('biz-1', {
+    name: 'Buna',
+    priceMinor: 2500,
+    imageUrl: '/uploads/buna.jpg',
+  } as any);
+  assert(createdWithPhoto?.imageUrl === '/uploads/buna.jpg', 'CatalogService.createProduct passes imageUrl to prisma.product.create');
+
+  const updatedPhoto = await (catalogService as any).updatePhoto('prod-cat-1', '/uploads/buna-new.jpg');
+  assert(updatedPhoto?.imageUrl === '/uploads/buna-new.jpg', 'CatalogService.updatePhoto updates imageUrl via prisma.product.update');
 
   console.log(`\n====================================================`);
   console.log(`🎉 ALL SERVICE UNIT TESTS PASSED (${passed}/${total})`);

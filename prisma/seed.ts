@@ -126,6 +126,7 @@ async function main() {
             {
               name: 'Special Buna (Coffee)',
               description: 'Freshly brewed traditional Ethiopian coffee.',
+              imageUrl: '/uploads/products/buna.jpg',
               priceMinor: BigInt(2500), // 25.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -134,6 +135,7 @@ async function main() {
             {
               name: 'Ful with Egg and Bread',
               description: 'Hearty fava bean stew served with fresh bread.',
+              imageUrl: '/uploads/products/ful-egg-bread.jpg',
               priceMinor: BigInt(8000), // 80.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -170,6 +172,7 @@ async function main() {
             {
               name: 'A4 Double-Sided Thesis Printing & Spiral Binding',
               description: 'Laser high-speed printing with protective transparent cover.',
+              imageUrl: '/uploads/products/thesis-binding.jpg',
               priceMinor: BigInt(6000), // 60.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -178,6 +181,7 @@ async function main() {
             {
               name: 'Casio Scientific Calculator FX-991ES',
               description: 'Essential calculator for engineering and science faculties.',
+              imageUrl: '/uploads/products/casio-calculator.jpg',
               priceMinor: BigInt(45000), // 450.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -186,6 +190,7 @@ async function main() {
             {
               name: 'Examination Pen & Highlighter 5-Pack',
               description: 'Smooth writing ballpoint pens approved for university exams.',
+              imageUrl: '/uploads/products/exam-pens.jpg',
               priceMinor: BigInt(5000), // 50.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -222,6 +227,7 @@ async function main() {
             {
               name: 'Laptop OS & Software Diagnostics',
               description: 'Virus removal, Windows/Linux dual boot, and driver restoration.',
+              imageUrl: '/uploads/products/laptop-diagnostics.jpg',
               priceMinor: BigInt(15000), // 150.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -230,6 +236,7 @@ async function main() {
             {
               name: 'Fast Charging USB-C Data Cable (65W)',
               description: 'Braided durable cable for laptops and smartphones.',
+              imageUrl: '/uploads/products/usbc-cable.jpg',
               priceMinor: BigInt(18000), // 180.00 ETB
               currency: 'ETB',
               isAvailable: true,
