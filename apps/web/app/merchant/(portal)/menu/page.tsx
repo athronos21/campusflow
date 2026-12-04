@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,10 +18,10 @@ import {
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { useToast } from '@/components/ui/toast';
 import { formatETB } from '@/lib/utils';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveMediaUrl, uploadImage } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { resolveMerchantBusinessId, type BusinessSummaryRef } from '@/lib/merchant-helpers';
-import { Plus, Utensils } from 'lucide-react';
+import { Camera, Loader2, Plus, Utensils } from 'lucide-react';
 
 interface Product {
   id: string;
@@ -29,6 +29,7 @@ interface Product {
   description: string | null;
   priceMinor: number | string;
   isAvailable: boolean;
+  imageUrl?: string | null;
 }
 
 export default function MerchantMenuPage() {
@@ -42,7 +43,13 @@ export default function MerchantMenuPage() {
   const [newName, setNewName] = useState<string>('');
   const [newPriceETB, setNewPriceETB] = useState<string>('');
   const [newDescription, setNewDescription] = useState<string>('');
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string>('');
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState<boolean>(false);
+  const [previewError, setPreviewError] = useState<boolean>(false);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [updatingPhotoId, setUpdatingPhotoId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -100,9 +107,91 @@ export default function MerchantMenuPage() {
     }
   };
 
+  const resetAddForm = () => {
+    setNewName('');
+    setNewPriceETB('');
+    setNewDescription('');
+    setUploadedImageUrl('');
+    setPreviewError(false);
+    setIsUploadingPhoto(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleAddModalOpenChange = (open: boolean) => {
+    setShowAddModal(open);
+    if (!open) {
+      resetAddForm();
+    }
+  };
+
+  const handleAddPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setIsUploadingPhoto(true);
+      setPreviewError(false);
+      const url = await uploadImage(file);
+      setUploadedImageUrl(url);
+    } catch (err: unknown) {
+      toast({
+        title: 'Photo upload failed',
+        description: err instanceof Error ? err.message : 'Could not upload image',
+        variant: 'error',
+      });
+      setUploadedImageUrl('');
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const handleChangeProductPhoto = async (
+    productId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      setUpdatingPhotoId(productId);
+      const imageUrl = await uploadImage(file);
+      await apiClient(`/products/${productId}/photo`, {
+        method: 'PATCH',
+        body: JSON.stringify({ imageUrl }),
+      });
+      setBrokenImages((prev) => {
+        const next = { ...prev };
+        delete next[productId];
+        return next;
+      });
+      toast({ title: 'Item photo updated', variant: 'success' });
+      await fetchProducts();
+    } catch (err: unknown) {
+      toast({
+        title: 'Photo update failed',
+        description: err instanceof Error ? err.message : 'Could not update item photo',
+        variant: 'error',
+      });
+    } finally {
+      setUpdatingPhotoId(null);
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!businessId) return;
+    if (!uploadedImageUrl) {
+      toast({
+        title: 'Item photo required',
+        description: 'Please upload a photo before adding this menu item.',
+        variant: 'error',
+      });
+      return;
+    }
     try {
       setIsSubmitting(true);
       const priceMinor = Math.round(parseFloat(newPriceETB) * 100);
@@ -115,12 +204,11 @@ export default function MerchantMenuPage() {
           priceMinor,
           currency: 'ETB',
           isAvailable: true,
+          imageUrl: uploadedImageUrl,
         }),
       });
 
-      setNewName('');
-      setNewPriceETB('');
-      setNewDescription('');
+      resetAddForm();
       setShowAddModal(false);
       toast({ title: 'Menu item added', variant: 'success' });
       await fetchProducts();
@@ -164,43 +252,98 @@ export default function MerchantMenuPage() {
             {products.length} {products.length === 1 ? 'Item' : 'Items'} in Catalog
           </div>
 
-          {products.map((item) => (
-            <Card key={item.id} className="p-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-display font-bold text-foreground text-base">{item.name}</h2>
-                    <Badge variant={item.isAvailable ? 'success' : 'muted'}>
-                      {item.isAvailable ? 'AVAILABLE' : 'OUT OF STOCK'}
-                    </Badge>
+          {products.map((item) => {
+            const resolvedThumb = resolveMediaUrl(item.imageUrl);
+            const showThumb = Boolean(resolvedThumb) && !brokenImages[item.id];
+            const isUpdatingThisPhoto = updatingPhotoId === item.id;
+
+            return (
+              <Card key={item.id} className="p-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-4 min-w-0">
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden bg-muted border border-border shrink-0 flex items-center justify-center">
+                      {showThumb ? (
+                        <img
+                          src={resolvedThumb!}
+                          alt={item.name}
+                          className="w-full h-full object-cover"
+                          onError={() =>
+                            setBrokenImages((prev) => ({ ...prev, [item.id]: true }))
+                          }
+                        />
+                      ) : (
+                        <Utensils className="w-6 h-6 text-muted-foreground" />
+                      )}
+                    </div>
+
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="font-display font-bold text-foreground text-base">{item.name}</h2>
+                        <Badge variant={item.isAvailable ? 'success' : 'muted'}>
+                          {item.isAvailable ? 'AVAILABLE' : 'OUT OF STOCK'}
+                        </Badge>
+                      </div>
+                      {item.description && (
+                        <p className="text-xs text-muted-foreground">{item.description}</p>
+                      )}
+                      <div className="font-mono text-base font-black text-foreground pt-1 tabular-nums">
+                        {formatETB(item.priceMinor)}
+                      </div>
+                    </div>
                   </div>
-                  {item.description && (
-                    <p className="text-xs text-muted-foreground">{item.description}</p>
-                  )}
-                  <div className="font-mono text-base font-black text-foreground pt-1 tabular-nums">
-                    {formatETB(item.priceMinor)}
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <input
+                      id={`change-photo-${item.id}`}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="hidden"
+                      disabled={isUpdatingThisPhoto}
+                      onChange={(e) => handleChangeProductPhoto(item.id, e)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isUpdatingThisPhoto}
+                      onClick={() =>
+                        document.getElementById(`change-photo-${item.id}`)?.click()
+                      }
+                    >
+                      {isUpdatingThisPhoto ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                          Uploading...
+                        </>
+                      ) : (
+                        <>
+                          <Camera className="w-3.5 h-3.5 mr-1.5" />
+                          Change Photo
+                        </>
+                      )}
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleToggle(item.id, item.isAvailable)}
+                      className={
+                        item.isAvailable
+                          ? 'text-amber-800 border-amber-200 hover:bg-amber-50'
+                          : 'text-emerald-800 border-emerald-200 hover:bg-emerald-50'
+                      }
+                    >
+                      {item.isAvailable ? 'Mark Out of Stock' : 'Mark Available'}
+                    </Button>
                   </div>
                 </div>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleToggle(item.id, item.isAvailable)}
-                  className={
-                    item.isAvailable
-                      ? 'text-amber-800 border-amber-200 hover:bg-amber-50'
-                      : 'text-emerald-800 border-emerald-200 hover:bg-emerald-50'
-                  }
-                >
-                  {item.isAvailable ? 'Mark Out of Stock' : 'Mark Available'}
-                </Button>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
-      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
+      <Dialog open={showAddModal} onOpenChange={handleAddModalOpenChange}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Add New Menu Item</DialogTitle>
@@ -247,11 +390,55 @@ export default function MerchantMenuPage() {
               />
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="menu-photo" className="text-xs font-semibold">Item Photo *</Label>
+              <Input
+                ref={fileInputRef}
+                id="menu-photo"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                disabled={isUploadingPhoto || isSubmitting}
+                onChange={handleAddPhotoChange}
+              />
+              {isUploadingPhoto && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Uploading photo...</span>
+                </div>
+              )}
+              {uploadedImageUrl && !isUploadingPhoto && (
+                <div className="flex items-center gap-3 pt-1">
+                  <div className="w-16 h-16 rounded-lg overflow-hidden bg-muted border border-border shrink-0 flex items-center justify-center">
+                    {!previewError && resolveMediaUrl(uploadedImageUrl) ? (
+                      <img
+                        src={resolveMediaUrl(uploadedImageUrl)!}
+                        alt="Item preview"
+                        className="w-full h-full object-cover"
+                        onError={() => setPreviewError(true)}
+                      />
+                    ) : (
+                      <Utensils className="w-5 h-5 text-muted-foreground" />
+                    )}
+                  </div>
+                  <span className="text-xs text-emerald-700 font-medium">
+                    Photo uploaded and ready
+                  </span>
+                </div>
+              )}
+            </div>
+
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setShowAddModal(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleAddModalOpenChange(false)}
+              >
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button
+                type="submit"
+                disabled={!uploadedImageUrl || isUploadingPhoto || isSubmitting}
+              >
                 {isSubmitting ? 'Saving...' : 'Add Item'}
               </Button>
             </DialogFooter>
