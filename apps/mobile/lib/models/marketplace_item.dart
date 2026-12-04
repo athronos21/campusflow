@@ -4,6 +4,7 @@ class MarketplaceItem {
   final String category;
   final double price;
   final String condition;
+  final String? imageUrl;
   final String sellerName;
   final String sellerDorm;
   final String phone;
@@ -16,6 +17,7 @@ class MarketplaceItem {
     required this.category,
     required this.price,
     required this.condition,
+    this.imageUrl,
     required this.sellerName,
     required this.sellerDorm,
     required this.phone,
@@ -39,6 +41,7 @@ class MarketplaceItem {
       category: json['category'] is Map ? (json['category']['name'] ?? 'General') : (json['category'] ?? 'General'),
       price: computedPrice > 0 ? computedPrice : 50.0,
       condition: json['condition'] ?? 'Like New',
+      imageUrl: json['imageUrl'],
       sellerName: json['business'] is Map ? (json['business']['name'] ?? 'Campus Merchant') : (json['sellerName'] ?? 'Haramaya Merchant'),
       sellerDorm: json['sellerDorm'] ?? 'Campus Center',
       phone: json['phone'] ?? '+251 91 122 3344',

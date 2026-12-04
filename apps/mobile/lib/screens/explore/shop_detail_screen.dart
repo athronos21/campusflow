@@ -5,6 +5,7 @@ import '../../models/business.dart';
 import '../../models/product.dart';
 import '../../services/business_service.dart';
 import '../../services/order_service.dart';
+import '../../widgets/product_card.dart';
 import '../orders/orders_screen.dart';
 
 class ShopDetailScreen extends StatefulWidget {
@@ -127,78 +128,54 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
+          : GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 0.72,
+              ),
               itemCount: _products.length,
               itemBuilder: (context, index) {
                 final product = _products[index];
                 final count = _cart[product.id] ?? 0;
 
-                return Card(
-                  elevation: 0,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: AppColors.border),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                product.name,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textPrimary),
-                              ),
-                              if (product.description != null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  product.description!,
-                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                                  maxLines: 2,
-                                ),
-                              ],
-                              const SizedBox(height: 8),
-                              Text(
-                                Formatters.formatETB(product.priceMinor),
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: AppColors.primary),
-                              ),
-                            ],
-                          ),
+                return ProductCard(
+                  imageUrl: product.imageUrl,
+                  name: product.name,
+                  description: product.description,
+                  priceText: Formatters.formatETB(product.priceMinor),
+                  action: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (count > 0) ...[
+                        GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              if (count > 1) {
+                                _cart[product.id] = count - 1;
+                              } else {
+                                _cart.remove(product.id);
+                              }
+                            });
+                          },
+                          child: const Icon(Icons.remove_circle_outline, color: AppColors.danger, size: 26),
                         ),
-                        Row(
-                          children: [
-                            if (count > 0) ...[
-                              IconButton(
-                                icon: const Icon(Icons.remove_circle_outline, color: AppColors.danger),
-                                onPressed: () {
-                                  setState(() {
-                                    if (count > 1) {
-                                      _cart[product.id] = count - 1;
-                                    } else {
-                                      _cart.remove(product.id);
-                                    }
-                                  });
-                                },
-                              ),
-                              Text('$count', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                            ],
-                            IconButton(
-                              icon: const Icon(Icons.add_circle, color: AppColors.primary, size: 28),
-                              onPressed: () {
-                                setState(() {
-                                  _cart[product.id] = count + 1;
-                                });
-                              },
-                            ),
-                          ],
+                        SizedBox(
+                          width: 22,
+                          child: Text('$count', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                         ),
                       ],
-                    ),
+                      GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _cart[product.id] = count + 1;
+                          });
+                        },
+                        child: const Icon(Icons.add_circle, color: AppColors.primary, size: 28),
+                      ),
+                    ],
                   ),
                 );
               },
