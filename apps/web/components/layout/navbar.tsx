@@ -91,7 +91,7 @@ export function Navbar({
   const primaryRole = getPrimaryRoleLabel(user?.roles);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 glass border-b border-border/60">
       {/* Institutional Status & Emergency Strip */}
       <div className="bg-[#11241A] text-stone-200 text-xs px-4 sm:px-6 py-1.5">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
