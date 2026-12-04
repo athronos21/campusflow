@@ -249,21 +249,99 @@ async function main() {
     console.log(`Tech repair business seeded: ${techBiz.name}`);
   }
 
-  // Backfill product photos for databases seeded before imageUrl support
-  const productPhotoBackfill: Array<{ name: string; imageUrl: string }> = [
-    { name: 'Special Buna (Coffee)', imageUrl: '/uploads/products/buna.jpg' },
-    { name: 'Ful with Egg and Bread', imageUrl: '/uploads/products/ful-egg-bread.jpg' },
-    { name: 'A4 Double-Sided Thesis Printing & Spiral Binding', imageUrl: '/uploads/products/thesis-binding.jpg' },
-    { name: 'Casio Scientific Calculator FX-991ES', imageUrl: '/uploads/products/casio-calculator.jpg' },
-    { name: 'Examination Pen & Highlighter 5-Pack', imageUrl: '/uploads/products/exam-pens.jpg' },
-    { name: 'Laptop OS & Software Diagnostics', imageUrl: '/uploads/products/laptop-diagnostics.jpg' },
-    { name: 'Fast Charging USB-C Data Cable (65W)', imageUrl: '/uploads/products/usbc-cable.jpg' },
+  // Ensure every business has a full menu catalog (>10 items each).
+  // Idempotent: creates missing products and backfills imageUrl on existing rows.
+  const menuCatalog: Array<{
+    businessName: string;
+    categoryId: string;
+    products: Array<{ name: string; description: string; priceMinor: bigint; imageUrl: string }>;
+  }> = [
+    {
+      businessName: 'Haramaya Campus Cafe & Snack',
+      categoryId: foodCategory.id,
+      products: [
+        { name: 'Special Buna (Coffee)', description: 'Freshly brewed traditional Ethiopian coffee.', priceMinor: BigInt(2500), imageUrl: '/uploads/products/buna.jpg' },
+        { name: 'Ful with Egg and Bread', description: 'Hearty fava bean stew served with fresh bread.', priceMinor: BigInt(8000), imageUrl: '/uploads/products/ful-egg-bread.jpg' },
+        { name: 'Kitfo (Minced Beef, Mild)', description: 'Traditional Ethiopian kitfo served with injera.', priceMinor: BigInt(12000), imageUrl: '/uploads/products/kitfo.jpg' },
+        { name: 'Beef Tibs', description: 'Sautéed beef cubes with onions, peppers, and rosemary.', priceMinor: BigInt(14000), imageUrl: '/uploads/products/tibs.jpg' },
+        { name: 'Gomen (Collard Greens)', description: 'Slow-cooked collard greens with garlic and ginger.', priceMinor: BigInt(9000), imageUrl: '/uploads/products/gomen.jpg' },
+        { name: 'Firfir (Spiced Shredded Flatbread)', description: 'Fiery firfir with berbere and served with yogurt.', priceMinor: BigInt(9500), imageUrl: '/uploads/products/firfir.jpg' },
+        { name: 'Sizzling Tibs Platter', description: 'Large sharing platter of tibs with onions and awaze.', priceMinor: BigInt(22000), imageUrl: '/uploads/products/sizzling-tibs.jpg' },
+        { name: 'Berbere Chicken', description: 'Grilled chicken breast coated in house berbere spice.', priceMinor: BigInt(13000), imageUrl: '/uploads/products/berbere-chicken.jpg' },
+        { name: 'Macaroni Cheese Bake', description: 'Baked macaroni with a creamy cheese sauce.', priceMinor: BigInt(11000), imageUrl: '/uploads/products/mac-cheese.jpg' },
+        { name: 'Ijuice (Papaya & Avocado)', description: 'Refreshing blended Ethiopian-style juice.', priceMinor: BigInt(6000), imageUrl: '/uploads/products/ijus.jpg' },
+        { name: 'Mango Juice', description: 'Fresh mango juice, no added sugar.', priceMinor: BigInt(5500), imageUrl: '/uploads/products/mango-juice.jpg' },
+        { name: 'Sambusa (6 Pieces)', description: 'Crispy fried pastries stuffed with spiced lentils.', priceMinor: BigInt(7000), imageUrl: '/uploads/products/sambusa.jpg' },
+        { name: 'Croissant & Tea Breakfast', description: 'Fresh croissant with a cup of Ethiopian tea.', priceMinor: BigInt(8500), imageUrl: '/uploads/products/croissant-tea.jpg' },
+      ],
+    },
+    {
+      businessName: 'Afras Campus Stationery & Thesis Binding',
+      categoryId: printingCategory.id,
+      products: [
+        { name: 'A4 Double-Sided Thesis Printing & Spiral Binding', description: 'Laser high-speed printing with protective transparent cover.', priceMinor: BigInt(6000), imageUrl: '/uploads/products/thesis-binding.jpg' },
+        { name: 'Casio Scientific Calculator FX-991ES', description: 'Essential calculator for engineering and science faculties.', priceMinor: BigInt(45000), imageUrl: '/uploads/products/casio-calculator.jpg' },
+        { name: 'Examination Pen & Highlighter 5-Pack', description: 'Smooth writing ballpoint pens approved for university exams.', priceMinor: BigInt(5000), imageUrl: '/uploads/products/exam-pens.jpg' },
+        { name: 'A4 Color Photocopy (50 Pages)', description: 'Vivid color copies on premium 80gsm paper.', priceMinor: BigInt(7500), imageUrl: '/uploads/products/photocopy.jpg' },
+        { name: 'Hardcover Thesis Binding', description: 'Premium hardcover binding with gold-foil title.', priceMinor: BigInt(18000), imageUrl: '/uploads/products/hardcover.jpg' },
+        { name: 'A4 Laminating (per sheet)', description: 'Durable thermal lamination for documents and photos.', priceMinor: BigInt(4000), imageUrl: '/uploads/products/laminating.jpg' },
+        { name: 'A4 Graph Paper Notebook', description: '100-page squared notebook for engineering drawings.', priceMinor: BigInt(6500), imageUrl: '/uploads/products/graph-notebook.jpg' },
+        { name: 'Scientific Ruler 30cm', description: 'Transparent ruler with cm/mm and inch markings.', priceMinor: BigInt(3500), imageUrl: '/uploads/products/ruler.jpg' },
+        { name: 'Geometry Set (Compass & Protractor)', description: 'Complete drafting set for technical drawing.', priceMinor: BigInt(12000), imageUrl: '/uploads/products/geometry-set.jpg' },
+        { name: 'Whiteboard Markers 4-Pack', description: 'Low-odor dry-erase markers in assorted colors.', priceMinor: BigInt(4500), imageUrl: '/uploads/products/markers.jpg' },
+        { name: 'Heavy-Duty Stapler & Staples', description: 'Desktop stapler with 1000 stainless staples.', priceMinor: BigInt(8000), imageUrl: '/uploads/products/stapler.jpg' },
+        { name: 'Eraser & Correction Fluid Set', description: 'School-grade eraser with quick-dry correction pen.', priceMinor: BigInt(3000), imageUrl: '/uploads/products/eraser.jpg' },
+      ],
+    },
+    {
+      businessName: 'Haramaya Campus Tech & Electronics',
+      categoryId: printingCategory.id,
+      products: [
+        { name: 'Laptop OS & Software Diagnostics', description: 'Virus removal, Windows/Linux dual boot, and driver restoration.', priceMinor: BigInt(15000), imageUrl: '/uploads/products/laptop-diagnostics.jpg' },
+        { name: 'Fast Charging USB-C Data Cable (65W)', description: 'Braided durable cable for laptops and smartphones.', priceMinor: BigInt(18000), imageUrl: '/uploads/products/usbc-cable.jpg' },
+        { name: 'Phone Screen Replacement (iPhone 11)', description: 'OEM-quality LCD assembly with 30-day warranty.', priceMinor: BigInt(55000), imageUrl: '/uploads/products/phone-screen.jpg' },
+        { name: 'RAM Upgrade to 8GB DDR4', description: 'Installation of 8GB laptop memory stick.', priceMinor: BigInt(12000), imageUrl: '/uploads/products/ram-upgrade.jpg' },
+        { name: 'SSD Upgrade 512GB', description: 'Cloning and installation of a 512GB SATA SSD.', priceMinor: BigInt(28000), imageUrl: '/uploads/products/ssd-upgrade.jpg' },
+        { name: 'Wireless Optical Mouse', description: '2.4GHz wireless mouse with silent clicks.', priceMinor: BigInt(15000), imageUrl: '/uploads/products/mouse.jpg' },
+        { name: 'USB Flash Drive 64GB', description: 'USB 3.0 flash drive for assignments and backups.', priceMinor: BigInt(22000), imageUrl: '/uploads/products/flash-drive.jpg' },
+        { name: 'Laptop Cooling Pad', description: 'Dual-fan cooling pad with adjustable height.', priceMinor: BigInt(14000), imageUrl: '/uploads/products/cooling-pad.jpg' },
+        { name: 'Fast Charger 25W USB-C', description: 'PD-compatible fast charger for phones and tablets.', priceMinor: BigInt(16000), imageUrl: '/uploads/products/charger.jpg' },
+        { name: 'Wired Earphones with Mic', description: 'In-ear earphones with inline microphone.', priceMinor: BigInt(9000), imageUrl: '/uploads/products/earphones.jpg' },
+        { name: 'Power Bank 10000mAh', description: 'Slim power bank with dual USB outputs.', priceMinor: BigInt(32000), imageUrl: '/uploads/products/power-bank.jpg' },
+        { name: 'HDMI Cable 2m', description: 'High-speed HDMI cable for projectors and monitors.', priceMinor: BigInt(13000), imageUrl: '/uploads/products/hdmi.jpg' },
+      ],
+    },
   ];
-  for (const item of productPhotoBackfill) {
-    await prisma.product.updateMany({
-      where: { name: item.name, imageUrl: null },
-      data: { imageUrl: item.imageUrl },
+
+  for (const shop of menuCatalog) {
+    const biz = await prisma.business.findFirst({
+      where: { name: shop.businessName, campusId: haramaya.id },
     });
+    if (!biz) continue;
+    for (const item of shop.products) {
+      const existing = await prisma.product.findFirst({
+        where: { businessId: biz.id, name: item.name },
+      });
+      if (!existing) {
+        await prisma.product.create({
+          data: {
+            businessId: biz.id,
+            categoryId: shop.categoryId,
+            name: item.name,
+            description: item.description,
+            imageUrl: item.imageUrl,
+            priceMinor: item.priceMinor,
+            currency: 'ETB',
+            isAvailable: true,
+          },
+        });
+      } else if (!existing.imageUrl) {
+        await prisma.product.update({
+          where: { id: existing.id },
+          data: { imageUrl: item.imageUrl },
+        });
+      }
+    }
   }
 
   // 5. Create Welcome Announcement
