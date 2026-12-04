@@ -98,7 +98,9 @@ function ServiceTileCard({ tile, index }: { tile: ServiceTile; index: number }) 
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
           />
         ) : (
-          <div className="absolute inset-0 bg-canopy" />
+          <div className="absolute inset-0 bg-canopy flex items-center justify-center">
+            <Icon className="h-10 w-10 text-on-canopy/80" />
+          </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
         <div className="absolute bottom-0 left-0 right-0 flex items-end justify-between gap-2 p-3">

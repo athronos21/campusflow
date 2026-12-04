@@ -5,6 +5,7 @@ import '../../core/utils/media_url.dart';
 import '../../models/business.dart';
 import '../../services/business_service.dart';
 import '../../widgets/ai_assistant_sheet.dart';
+import '../../widgets/canopy_button.dart';
 import 'shop_detail_screen.dart';
 import '../transport/transport_screen.dart';
 import '../housing/housing_screen.dart';
@@ -428,10 +429,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   const SizedBox(width: 4),
                   Text(_isAmharic ? '4.8 (120+ አስተያየቶች)' : '4.8 (120+ reviews)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.getTextPrimary(context))),
                   const Spacer(),
-                  Container(
+                  CanopyButton(
+                    label: _isAmharic ? 'ሜኑ ይመልከቱ' : 'Explore Menu',
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
-                    child: Text(_isAmharic ? 'ሜኑ ይመልከቱ →' : 'Explore Menu →', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                    onPressed: () {
+                      Navigator.push(context, MaterialPageRoute(builder: (context) => ShopDetailScreen(business: business)));
+                    },
                   ),
                 ],
               ),

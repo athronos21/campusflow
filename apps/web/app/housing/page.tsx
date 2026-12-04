@@ -47,6 +47,26 @@ interface HousingListing {
   landlord?: Landlord;
 }
 
+function ListingPhoto({ src, alt }: { src: string; alt: string }) {
+  const [hasError, setHasError] = useState(false);
+  if (hasError) {
+    return (
+      <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+        <Home className="w-10 h-10" />
+      </div>
+    );
+  }
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setHasError(true)}
+      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+    />
+  );
+}
+
 interface ViewingRequest {
   id: string;
   listingId: string;
@@ -214,18 +234,16 @@ export default function HousingPage() {
                 <Card key={listing.id} className="overflow-hidden flex flex-col justify-between group">
                   <div>
                     <div className="relative aspect-[16/10] bg-gradient-to-br from-muted to-accent/50 w-full overflow-hidden border-b border-border">
-                      {resolveMediaUrl(listing.imageUrl) ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={resolveMediaUrl(listing.imageUrl)!}
-                          alt={listing.title}
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                          <Home className="w-10 h-10" />
-                        </div>
-                      )}
+                      {(() => {
+                        const src = resolveMediaUrl(listing.imageUrl);
+                        return src ? (
+                          <ListingPhoto src={src} alt={listing.title} />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                            <Home className="w-10 h-10" />
+                          </div>
+                        );
+                      })()}
                       <div className="absolute top-3 right-3">
                         <Badge variant="outline" className="capitalize bg-card/95">
                           {listing.propertyType}
