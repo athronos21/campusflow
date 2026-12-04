@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveMediaUrl } from '@/lib/api-client';
 import { MERCHANT_TYPES, getMerchantType } from '@/lib/merchant-categories';
 import {
   Megaphone,
@@ -25,6 +25,26 @@ interface Product {
   id: string;
   name: string;
   priceMinor: number | string;
+  imageUrl?: string | null;
+}
+
+function PopularItemPill({ product }: { product: Product }) {
+  const [hasError, setHasError] = useState(false);
+  const src = resolveMediaUrl(product.imageUrl);
+
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[11px] bg-muted border border-border text-foreground px-2 py-0.5 rounded font-medium">
+      {src && !hasError && (
+        <img
+          src={src}
+          alt=""
+          onError={() => setHasError(true)}
+          className="w-4 h-4 rounded-sm object-cover shrink-0"
+        />
+      )}
+      <span>{product.name}</span>
+    </span>
+  );
 }
 
 interface Business {
@@ -299,12 +319,7 @@ function DirectoryContent() {
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {b.products.slice(0, 4).map((p) => (
-                          <span
-                            key={p.id}
-                            className="inline-block text-[11px] bg-muted border border-border text-foreground px-2 py-0.5 rounded font-medium"
-                          >
-                            {p.name}
-                          </span>
+                          <PopularItemPill key={p.id} product={p} />
                         ))}
                       </div>
                     </div>

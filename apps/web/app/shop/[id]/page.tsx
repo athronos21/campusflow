@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { useToast } from '@/components/ui/toast';
 import { formatETB } from '@/lib/utils';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveMediaUrl } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { useCart } from '@/lib/cart-context';
 import { ShoppingCart, CheckCircle2, ChevronLeft, Plus, Minus, Store, AlertCircle } from 'lucide-react';
@@ -22,6 +22,29 @@ interface Product {
   description: string | null;
   priceMinor: number | string;
   isAvailable: boolean;
+  imageUrl?: string | null;
+}
+
+function ProductThumbnail({ imageUrl, name }: { imageUrl?: string | null; name: string }) {
+  const [hasError, setHasError] = useState(false);
+  const src = resolveMediaUrl(imageUrl);
+
+  if (!src || hasError) {
+    return (
+      <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg bg-muted border border-border flex items-center justify-center shrink-0 text-muted-foreground">
+        <Store className="w-6 h-6" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={name}
+      onError={() => setHasError(true)}
+      className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg object-cover border border-border shrink-0 bg-muted"
+    />
+  );
 }
 
 interface Business {
@@ -216,18 +239,21 @@ export default function ShopDetailPage() {
                       key={product.id}
                       className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5"
                     >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-display font-bold text-foreground text-base">
-                            {product.name}
-                          </h3>
-                          {!available && <Badge variant="muted">Sold Out</Badge>}
-                        </div>
-                        {product.description && (
-                          <p className="text-xs text-muted-foreground leading-relaxed">{product.description}</p>
-                        )}
-                        <div className="font-mono font-bold text-primary text-sm pt-1 tabular-nums">
-                          {formatETB(product.priceMinor)}
+                      <div className="flex items-start sm:items-center gap-4 min-w-0">
+                        <ProductThumbnail imageUrl={product.imageUrl} name={product.name} />
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-display font-bold text-foreground text-base">
+                              {product.name}
+                            </h3>
+                            {!available && <Badge variant="muted">Sold Out</Badge>}
+                          </div>
+                          {product.description && (
+                            <p className="text-xs text-muted-foreground leading-relaxed">{product.description}</p>
+                          )}
+                          <div className="font-mono font-bold text-primary text-sm pt-1 tabular-nums">
+                            {formatETB(product.priceMinor)}
+                          </div>
                         </div>
                       </div>
 
