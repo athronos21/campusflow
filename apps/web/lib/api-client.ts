@@ -17,7 +17,7 @@ export async function apiClient<T>(
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
   const headers = new Headers(options.headers || {});
-  if (!headers.has('Content-Type')) {
+  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -73,3 +73,30 @@ apiClient.put = function <T>(endpoint: string, body?: unknown, options: RequestI
 apiClient.delete = function <T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   return apiClient<T>(endpoint, { ...options, method: 'DELETE' });
 };
+
+/**
+ * Resolves a media path (relative or absolute) into a full URL suitable for `<img src>`.
+ */
+export function resolveMediaUrl(path?: string | null): string | null {
+  if (!path) {
+    return null;
+  }
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+    return path;
+  }
+  const origin = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+  return `${origin}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+/**
+ * Uploads an image file via multipart form data and returns the stored URL.
+ */
+export async function uploadImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await apiClient<{ url: string }>('/upload', {
+    method: 'POST',
+    body: formData,
+  });
+  return res.url;
+}
