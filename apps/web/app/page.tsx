@@ -7,7 +7,6 @@ import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { TicketStub } from '@/components/ui/ticket-stub';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { useToast } from '@/components/ui/toast';
@@ -19,24 +18,17 @@ import { MERCHANT_TYPES, getMerchantType } from '@/lib/merchant-categories';
 import {
   Bus,
   Coffee,
-  Home,
-  BookOpen,
-  Calendar,
-  Wrench,
-  Tag,
-  Search,
+  Store,
+  ChevronRight,
   PhoneCall,
   CreditCard,
-  ChevronRight,
-  Megaphone,
-  Store,
-  ShieldCheck,
+  ArrowRight,
+  MapPin,
   GraduationCap,
   Copy,
   LogIn,
-  ArrowRight,
-  MapPin,
 } from 'lucide-react';
+import { HeroBand, ServiceConstellation, HappeningNowStrip } from '@/components/hero-band';
 
 interface TripSummary {
   id: string;
@@ -172,97 +164,19 @@ export default function HomePage() {
     }
   };
 
-  const quickModules = [
-    { href: '/directory', label: 'Cafes & Shops', icon: Coffee, tone: 'text-primary' },
-    { href: '/transport', label: 'Shuttles', icon: Bus, tone: 'text-secondary' },
-    { href: '/housing', label: 'Housing', icon: Home, tone: 'text-teal-700' },
-    { href: '/learning', label: 'Past Papers', icon: BookOpen, tone: 'text-primary' },
-    { href: '/events', label: 'Events', icon: Calendar, tone: 'text-secondary' },
-    { href: '/bookings', label: 'Bookings', icon: Wrench, tone: 'text-foreground' },
-    { href: '/marketplace', label: 'Marketplace', icon: Tag, tone: 'text-primary' },
-    { href: '/maintenance', label: 'Maintenance', icon: ShieldCheck, tone: 'text-secondary' },
-  ];
-
   return (
     <AppShell>
       <div className="space-y-6">
-        {/* Daylight Search & Command Strip */}
-        <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h1 className="font-display text-2xl sm:text-3xl font-black text-foreground">
-                Haramaya Campus Pulse
-              </h1>
-              <p className="text-sm text-muted-foreground max-w-2xl">
-                Live cafeteria menus, Dire Dawa &amp; Harar shuttle seats, verified off-campus rooms, and exam archives.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button asChild variant="outline" size="sm">
-                <Link href="/merchant/register">
-                  <Store className="h-3.5 w-3.5 mr-1.5 text-primary" />
-                  Open a Campus Shop
-                </Link>
-              </Button>
-            </div>
-          </div>
+        {/* Digital Bate hero: dawn gradient, hills, glass search */}
+        <HeroBand
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          onSearchSubmit={handleSearch}
+        />
 
-          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2.5">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <Input
-                id="pulse-search"
-                name="q"
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search cafeterias, shuttles, past papers..."
-                className="pl-10"
-              />
-            </div>
-            <Button type="submit" className="sm:w-36 font-bold">
-              Search Shops
-            </Button>
-          </form>
+        <HappeningNowStrip announcements={announcements} trips={trips} />
 
-          {/* Compact Service Shortcuts */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 pt-1">
-            {quickModules.map((mod) => {
-              const Icon = mod.icon;
-              return (
-                <Link
-                  key={mod.href}
-                  href={mod.href}
-                  className="min-h-[44px] flex items-center gap-2 rounded-lg border border-border bg-muted/40 hover:bg-accent px-2.5 py-2 text-xs font-semibold text-foreground transition-colors"
-                >
-                  <Icon className={`h-3.5 w-3.5 shrink-0 ${mod.tone}`} />
-                  <span className="truncate">{mod.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Official Campus Notice */}
-        {announcements.length > 0 && (
-          <section className="rounded-xl border border-primary/25 bg-primary-50/70 p-4 flex items-start gap-3">
-            <Megaphone className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="default">Campus Notice</Badge>
-                <span className="text-xs text-muted-foreground">
-                  {new Date(announcements[0].createdAt).toLocaleDateString()}
-                </span>
-              </div>
-              <h2 className="font-display text-sm font-bold text-foreground mt-1">
-                {announcements[0].title}
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                {announcements[0].body}
-              </p>
-            </div>
-          </section>
-        )}
+        <ServiceConstellation />
 
         {/* Two-Column Operational Ledger */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
