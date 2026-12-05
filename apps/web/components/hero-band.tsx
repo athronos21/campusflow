@@ -81,7 +81,7 @@ function ServiceTileCard({ tile, index }: { tile: ServiceTile; index: number }) 
   return (
     <Link
       href={tile.href}
-      className="group relative overflow-hidden rounded-2xl border border-border bg-card card-lift block"
+      className="group relative overflow-hidden rounded-full border border-border bg-card card-lift block max-w-[80px] mx-auto"
       style={{ ['--stagger' as string]: `${index * 60}ms` }}
     >
       <div className="relative w-full aspect-square">
@@ -120,7 +120,7 @@ export function ServiceConstellation() {
       <h2 className="font-display text-lg font-bold text-foreground px-1">
         Explore campus life
       </h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
         {SERVICE_TILES.map((tile, i) => (
           <div key={tile.href + tile.label} className="animate-fade-rise" style={{ ['--stagger' as string]: `${i * 60}ms` }}>
             <ServiceTileCard tile={tile} index={i} />
