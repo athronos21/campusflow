@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
-import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -16,8 +15,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
+import { ProductCard } from '@/components/product-card';
 import { useToast } from '@/components/ui/toast';
-import { formatETB } from '@/lib/utils';
 import { apiClient, resolveMediaUrl, uploadImage } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { resolveMerchantBusinessId, type BusinessSummaryRef } from '@/lib/merchant-helpers';
@@ -252,94 +251,64 @@ export default function MerchantMenuPage() {
             {products.length} {products.length === 1 ? 'Item' : 'Items'} in Catalog
           </div>
 
-          {products.map((item) => {
-            const resolvedThumb = resolveMediaUrl(item.imageUrl);
-            const showThumb = Boolean(resolvedThumb) && !brokenImages[item.id];
-            const isUpdatingThisPhoto = updatingPhotoId === item.id;
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {products.map((item) => {
+              const isUpdatingThisPhoto = updatingPhotoId === item.id;
 
-            return (
-              <Card key={item.id} className="p-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-start gap-4 min-w-0">
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden bg-muted border border-border shrink-0 flex items-center justify-center">
-                      {showThumb ? (
-                        <img
-                          src={resolvedThumb!}
-                          alt={item.name}
-                          className="w-full h-full object-cover"
-                          onError={() =>
-                            setBrokenImages((prev) => ({ ...prev, [item.id]: true }))
-                          }
-                        />
-                      ) : (
-                        <Utensils className="w-6 h-6 text-muted-foreground" />
-                      )}
+              return (
+                <ProductCard
+                  key={item.id}
+                  imageUrl={brokenImages[item.id] ? null : item.imageUrl}
+                  name={item.name}
+                  description={item.description}
+                  priceMinor={item.priceMinor}
+                  badge={
+                    !item.isAvailable ? (
+                      <Badge variant="muted" className="bg-card/90">Out of Stock</Badge>
+                    ) : undefined
+                  }
+                  action={
+                    <div className="flex items-center gap-1">
+                      <input
+                        id={`change-photo-${item.id}`}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="hidden"
+                        disabled={isUpdatingThisPhoto}
+                        onChange={(e) => handleChangeProductPhoto(item.id, e)}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-8 w-8"
+                        disabled={isUpdatingThisPhoto}
+                        aria-label={`Change photo for ${item.name}`}
+                        onClick={() =>
+                          document.getElementById(`change-photo-${item.id}`)?.click()
+                        }
+                      >
+                        {isUpdatingThisPhoto ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Camera className="w-3.5 h-3.5" />
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={item.isAvailable ? 'secondary' : 'outline'}
+                        size="sm"
+                        className="h-8 px-2 text-[11px]"
+                        onClick={() => handleToggle(item.id, item.isAvailable)}
+                      >
+                        {item.isAvailable ? 'Hide' : 'Show'}
+                      </Button>
                     </div>
-
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display font-bold text-foreground text-base">{item.name}</h2>
-                        <Badge variant={item.isAvailable ? 'success' : 'muted'}>
-                          {item.isAvailable ? 'AVAILABLE' : 'OUT OF STOCK'}
-                        </Badge>
-                      </div>
-                      {item.description && (
-                        <p className="text-xs text-muted-foreground">{item.description}</p>
-                      )}
-                      <div className="font-mono text-base font-black text-foreground pt-1 tabular-nums">
-                        {formatETB(item.priceMinor)}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <input
-                      id={`change-photo-${item.id}`}
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/gif"
-                      className="hidden"
-                      disabled={isUpdatingThisPhoto}
-                      onChange={(e) => handleChangeProductPhoto(item.id, e)}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isUpdatingThisPhoto}
-                      onClick={() =>
-                        document.getElementById(`change-photo-${item.id}`)?.click()
-                      }
-                    >
-                      {isUpdatingThisPhoto ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                          Uploading...
-                        </>
-                      ) : (
-                        <>
-                          <Camera className="w-3.5 h-3.5 mr-1.5" />
-                          Change Photo
-                        </>
-                      )}
-                    </Button>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleToggle(item.id, item.isAvailable)}
-                      className={
-                        item.isAvailable
-                          ? 'text-amber-800 border-amber-200 hover:bg-amber-50'
-                          : 'text-emerald-800 border-emerald-200 hover:bg-emerald-50'
-                      }
-                    >
-                      {item.isAvailable ? 'Mark Out of Stock' : 'Mark Available'}
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
+                  }
+                />
+              );
+            })}
+          </div>
         </div>
       )}
 

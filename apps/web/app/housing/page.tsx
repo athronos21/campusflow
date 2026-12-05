@@ -300,8 +300,9 @@ export default function HousingPage() {
                   <div className="px-5 py-4 border-t border-border flex items-center justify-between gap-3 bg-muted/25">
                     <div>
                       <div className="text-[11px] text-muted-foreground font-medium">Monthly Rent</div>
-                      <div className="font-mono text-base font-black text-foreground tabular-nums">
+                      <div className="font-mono text-lg font-black text-secondary tabular-nums">
                         {formatETB(listing.rentMinor)}
+                        <span className="text-[11px] font-sans font-medium text-muted-foreground"> / mo</span>
                       </div>
                     </div>
                     <Button

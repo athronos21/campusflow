@@ -248,7 +248,7 @@ export default function StudentOrdersPage() {
                     <div className="flex flex-col sm:flex-row md:flex-col items-start sm:items-center md:items-end justify-between gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-border shrink-0">
                       <div className="text-left md:text-right">
                         <div className="text-[11px] font-semibold text-muted-foreground">Total</div>
-                        <div className="font-mono text-lg font-black text-foreground tabular-nums">
+                        <div className="font-mono text-xl font-black text-secondary tabular-nums">
                           {formatETB(order.totalMinor)}
                         </div>
                       </div>

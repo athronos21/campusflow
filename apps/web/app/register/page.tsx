@@ -144,7 +144,7 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen bg-background grid grid-cols-1 lg:grid-cols-12">
       {/* Left Institutional Panel */}
-      <aside className="hidden lg:flex lg:col-span-5 bg-[#11241A] text-stone-100 p-10 flex-col justify-between border-r border-stone-800">
+      <aside className="hidden lg:flex lg:col-span-5 bg-canopy text-stone-100 p-10 flex-col justify-between border-r border-white/10">
         <div className="space-y-8">
           <Link href="/" className="inline-flex items-center gap-2.5 font-display text-xl font-black text-white">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-600 text-white text-sm font-black">

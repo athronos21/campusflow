@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { PageHeader } from '@/components/layout/page-header';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveMediaUrl } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -215,20 +215,21 @@ export default function EventsPage() {
                 const monthLabel = startsDate.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
                 const dayLabel = startsDate.getDate();
 
+                const bannerSrc = resolveMediaUrl(event.bannerUrl);
                 return (
                   <Card key={event.id} className="overflow-hidden flex flex-col justify-between">
                     <div>
-                      <div className="relative h-40 bg-muted border-b border-border overflow-hidden">
-                        {event.bannerUrl ? (
+                      <div className="relative aspect-[16/9] bg-gradient-to-br from-canopy to-[#1E5631] border-b border-border overflow-hidden">
+                        {bannerSrc ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img
-                            src={event.bannerUrl}
+                            src={bannerSrc}
                             alt={event.title}
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                            <Calendar className="w-9 h-9" />
+                          <div className="w-full h-full flex items-center justify-center text-on-canopy/60">
+                            <Calendar className="w-10 h-10" />
                           </div>
                         )}
                         <div className="absolute top-3 left-3 rounded-lg border border-border bg-card px-2.5 py-1 text-center">
@@ -240,8 +241,8 @@ export default function EventsPage() {
                       <div className="p-5 space-y-3">
                         <div className="flex items-center justify-between gap-2">
                           <Badge variant="outline">{event.category}</Badge>
-                          <span className="font-mono text-xs font-bold text-foreground tabular-nums">
-                            {Number(event.entryFeeMinor) > 0 ? formatETB(event.entryFeeMinor) : 'FREE ENTRY'}
+                          <span className={`font-mono text-sm font-black tabular-nums ${Number(event.entryFeeMinor) > 0 ? 'text-secondary' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                            {Number(event.entryFeeMinor) > 0 ? formatETB(event.entryFeeMinor) : 'FREE'}
                           </span>
                         </div>
 

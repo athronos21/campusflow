@@ -137,14 +137,58 @@ class _LearningScreenState extends State<LearningScreen> {
                           itemCount: _resources.length,
                           itemBuilder: (context, index) {
                             final res = _resources[index];
+                            final typeKey = res.resourceType.toLowerCase();
+                            final (bandGradient, bandIcon) = switch (typeKey) {
+                              'past_exam' => (const [Color(0xFFF59E0B), Color(0xFFEA580C)], Icons.assignment_turned_in_outlined),
+                              'lab_manual' => (const [Color(0xFF0D9488), Color(0xFF0E7490)], Icons.science_outlined),
+                              'syllabus' => (const [Color(0xFF57534E), Color(0xFF44403C)], Icons.article_outlined),
+                              _ => (const [Color(0xFF14532D), Color(0xFF166534)], Icons.description_outlined),
+                            };
                             return Card(
                               elevation: 0,
                               margin: const EdgeInsets.only(bottom: 12),
+                              clipBehavior: Clip.antiAlias,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                                 side: const BorderSide(color: AppColors.border),
                               ),
-                              child: Padding(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    height: 72,
+                                    width: double.infinity,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: bandGradient,
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                    ),
+                                    child: Stack(
+                                      children: [
+                                        Center(
+                                          child: Icon(bandIcon, color: Colors.white.withValues(alpha: 0.85), size: 34),
+                                        ),
+                                        Positioned(
+                                          top: 8,
+                                          left: 10,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: Colors.black.withValues(alpha: 0.25),
+                                              borderRadius: BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              res.courseCode,
+                                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Padding(
                                 padding: const EdgeInsets.all(16),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,21 +196,6 @@ class _LearningScreenState extends State<LearningScreen> {
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: Colors.blue.shade50,
-                                            borderRadius: BorderRadius.circular(6),
-                                          ),
-                                          child: Text(
-                                            res.courseCode,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.blue.shade900,
-                                            ),
-                                          ),
-                                        ),
                                         Row(
                                           children: [
                                             const Icon(Icons.download, size: 13, color: AppColors.textSecondary),
@@ -227,6 +256,8 @@ class _LearningScreenState extends State<LearningScreen> {
                                     ),
                                   ],
                                 ),
+                                  ),
+                                ],
                               ),
                             );
                           },

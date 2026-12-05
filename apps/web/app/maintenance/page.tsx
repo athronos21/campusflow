@@ -221,7 +221,7 @@ export default function MaintenancePage() {
             onAction={() => setIsModalOpen(true)}
           />
         ) : (
-          <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredOrders.map((order) => (
               <Card key={order.id} className="p-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">

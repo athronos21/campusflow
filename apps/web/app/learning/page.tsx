@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { useToast } from '@/components/ui/toast';
-import { BookOpen, Search, Building2, Download, PlusCircle } from 'lucide-react';
+import { BookOpen, Search, Building2, Download, PlusCircle, FileText, ClipboardList, FlaskConical, ScrollText } from 'lucide-react';
 
 interface LearningResource {
   id: string;
@@ -175,6 +175,19 @@ export default function LearningPage() {
     }
   };
 
+  const getTypeVisual = (type: string) => {
+    switch (type) {
+      case 'past_exam':
+        return { icon: ClipboardList, gradient: 'from-amber-500/90 to-orange-600/90' };
+      case 'lecture_note':
+        return { icon: FileText, gradient: 'from-primary/90 to-emerald-700/90' };
+      case 'lab_manual':
+        return { icon: FlaskConical, gradient: 'from-teal-600/90 to-cyan-700/90' };
+      default:
+        return { icon: ScrollText, gradient: 'from-stone-500/90 to-stone-700/90' };
+    }
+  };
+
   return (
     <AppShell maxWidth="6xl">
       <div className="space-y-6">
@@ -261,31 +274,37 @@ export default function LearningPage() {
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredResources.map((res) => (
-              <Card key={res.id} className="flex flex-col justify-between p-5">
+            {filteredResources.map((res) => {
+              const visual = getTypeVisual(res.resourceType);
+              const TypeIcon = visual.icon;
+              return (
+              <Card key={res.id} className="flex flex-col justify-between overflow-hidden p-0">
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-foreground bg-muted px-2.5 py-0.5 rounded border border-border">
+                  <div className={`relative aspect-[16/7] bg-gradient-to-br ${visual.gradient} flex items-center justify-center`}>
+                    <TypeIcon className="w-12 h-12 text-white/80" strokeWidth={1.5} />
+                    <span className="absolute top-3 left-3 font-mono text-[11px] font-bold text-white bg-black/25 backdrop-blur-sm px-2 py-0.5 rounded">
                       {res.courseCode}
                     </span>
-                    {getBadgeForType(res.resourceType)}
+                    <span className="absolute top-3 right-3">{getBadgeForType(res.resourceType)}</span>
                   </div>
 
-                  <div>
-                    <h2 className="font-display font-bold text-base text-foreground leading-snug">{res.title}</h2>
-                    <p className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                      <Building2 className="w-3.5 h-3.5 shrink-0" /> {res.department}
-                    </p>
-                  </div>
+                  <div className="px-5 pt-1 space-y-2">
+                    <div>
+                      <h2 className="font-display font-bold text-base text-foreground leading-snug line-clamp-2">{res.title}</h2>
+                      <p className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                        <Building2 className="w-3.5 h-3.5 shrink-0" /> {res.department}
+                      </p>
+                    </div>
 
-                  {res.description && (
-                    <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                      {res.description}
-                    </p>
-                  )}
+                    {res.description && (
+                      <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                        {res.description}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
-                <div className="pt-4 border-t border-border flex items-center justify-between mt-4 gap-2">
+                <div className="px-5 py-3.5 border-t border-border flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                     {res.downloadCount} downloads &bull; {new Date(res.createdAt).toLocaleDateString()}
                   </span>
@@ -294,7 +313,8 @@ export default function LearningPage() {
                   </Button>
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

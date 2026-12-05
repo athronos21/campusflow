@@ -22,7 +22,7 @@ import { LoadingState, EmptyState, AuthPromptCard } from '@/components/ui/state-
 import { useToast } from '@/components/ui/toast';
 import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
-import { MapPin, Calendar, Clock, Plus, ShieldCheck, QrCode, X } from 'lucide-react';
+import { MapPin, Calendar, Clock, Plus, ShieldCheck, QrCode, X, Printer, Wrench, Shirt, ContactRound } from 'lucide-react';
 
 interface Booking {
   id: string;
@@ -37,6 +37,15 @@ function getDefaultBookingInput(): string {
   tomorrow.setHours(10, 0, 0, 0);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T10:00`;
+}
+
+function getServiceIcon(serviceName: string) {
+  const s = serviceName.toLowerCase();
+  if (s.includes('print') || s.includes('thesis') || s.includes('binding')) return Printer;
+  if (s.includes('repair') || s.includes('diagnostic') || s.includes('laptop')) return Wrench;
+  if (s.includes('laundry') || s.includes('iron')) return Shirt;
+  if (s.includes('lamination') || s.includes('id card')) return ContactRound;
+  return Calendar;
 }
 
 export default function BookingsPage() {
@@ -180,10 +189,15 @@ export default function BookingsPage() {
               {bookings.length} {bookings.length === 1 ? 'Appointment' : 'Appointments'} on Record
             </div>
 
-            {bookings.map((b) => (
+            {bookings.map((b) => {
+              const ServiceIcon = getServiceIcon(b.serviceName);
+              return (
               <Card key={b.id}>
                 <CardContent className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-2 min-w-0">
+                  <div className="space-y-2 min-w-0 flex items-start gap-3.5">
+                    <div className="hidden sm:flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-canopy text-on-canopy">
+                      <ServiceIcon className="w-5 h-5" />
+                    </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge
                         variant={
@@ -245,7 +259,8 @@ export default function BookingsPage() {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

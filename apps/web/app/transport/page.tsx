@@ -381,7 +381,7 @@ export default function TransportPage() {
                       <CardFooter className="pt-3 border-t border-border flex items-center justify-between gap-3">
                         <div>
                           <div className="text-[11px] text-muted-foreground font-medium">Fare per seat</div>
-                          <div className="font-mono text-lg font-black text-foreground tabular-nums">
+                          <div className="font-mono text-xl font-black text-secondary tabular-nums">
                             {formatETB(trip.priceMinor)}
                           </div>
                         </div>

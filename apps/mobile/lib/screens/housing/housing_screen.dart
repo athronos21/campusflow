@@ -3,6 +3,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/housing.dart';
 import '../../services/housing_service.dart';
+import '../../core/utils/media_url.dart';
 
 class HousingScreen extends StatefulWidget {
   const HousingScreen({super.key});
@@ -313,15 +314,30 @@ class _HousingScreenState extends State<HousingScreen> with SingleTickerProvider
                   itemCount: _listings.length,
                   itemBuilder: (context, index) {
                     final item = _listings[index];
+                    final photoSrc = resolveMediaUrl(item.imageUrl);
                     return Container(
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: AppColors.border),
-                        boxShadow: AppColors.softShadow,
+                        boxShadow: AppColors.ambientShadow,
                       ),
-                      child: Padding(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AspectRatio(
+                            aspectRatio: 16 / 9,
+                            child: photoSrc != null
+                                ? Image.network(
+                                    photoSrc,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => _housingFallback(),
+                                  )
+                                : _housingFallback(),
+                          ),
+                          Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,9 +371,9 @@ class _HousingScreenState extends State<HousingScreen> with SingleTickerProvider
                                   child: Text(
                                     '${Formatters.formatETB(item.rentMinor)}/mo',
                                     style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.primaryDark,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.secondary,
                                     ),
                                   ),
                                 ),
@@ -451,12 +467,23 @@ class _HousingScreenState extends State<HousingScreen> with SingleTickerProvider
                             ),
                           ],
                         ),
+                          ),
+                        ],
                       ),
                     );
                   },
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _housingFallback() {
+    return Container(
+      decoration: const BoxDecoration(gradient: AppColors.canopyGradient),
+      child: const Center(
+        child: Icon(Icons.home_work_outlined, color: Color(0xB3FFFFFF), size: 40),
+      ),
     );
   }
 

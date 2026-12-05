@@ -198,11 +198,11 @@ class _EventsScreenState extends State<EventsScreen> with SingleTickerProviderSt
                       ),
                     ),
                     Text(
-                      evt.entryFeeMinor == 0 ? 'FREE ENTRY' : Formatters.formatETB(evt.entryFeeMinor),
+                      evt.entryFeeMinor == 0 ? 'FREE' : Formatters.formatETB(evt.entryFeeMinor),
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: evt.entryFeeMinor == 0 ? Colors.green.shade700 : AppColors.primary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: evt.entryFeeMinor == 0 ? Colors.green.shade700 : AppColors.secondary,
                       ),
                     ),
                   ],

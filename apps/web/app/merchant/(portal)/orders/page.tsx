@@ -267,7 +267,7 @@ export default function MerchantOrdersQueuePage() {
                           </div>
 
                           <div className="text-left md:text-right">
-                            <div className="font-mono text-xl font-black text-foreground tabular-nums">
+                            <div className="font-mono text-xl font-black text-secondary tabular-nums">
                               {formatETB(order.totalMinor)}
                             </div>
                             <span className="text-[11px] text-muted-foreground">Order Total</span>

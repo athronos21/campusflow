@@ -397,7 +397,7 @@ class _TransportScreenState extends State<TransportScreen> with SingleTickerProv
                   children: [
                     Text(
                       Formatters.formatETB(trip.priceMinor),
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.secondary),
                     ),
                     ElevatedButton(
                       onPressed: () => _showSeatBookingDialog(trip),
