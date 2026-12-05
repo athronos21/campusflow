@@ -254,9 +254,11 @@ export default function HomePage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
           {/* Verification badge overlay */}
           <div className="absolute top-2 right-2">
-            <Badge variant="success" className="bg-white/90 backdrop-blur-sm text-[10px] font-bold px-2 py-0.5">
-              Verified
-            </Badge>
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-green-500 text-white shadow-sm">
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
           </div>
         </div>
 
