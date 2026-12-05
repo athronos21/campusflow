@@ -30,6 +30,11 @@ import {
   LogIn,
   Image as ImageIcon,
   Tag,
+  BookOpen,
+  Calendar,
+  Home,
+  Wrench,
+  ShieldCheck,
 } from 'lucide-react';
 import { HeroBand, ServiceConstellation, HappeningNowStrip } from '@/components/hero-band';
 
@@ -500,8 +505,8 @@ export default function HomePage() {
             </Card>
           </div>
 
-          {/* Utility Rail (4 cols) */}
-          <aside className="lg:col-span-4 space-y-5">
+          {/* Utility Rail (4 cols) - sticky for scroll */}
+          <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-20 self-start">
             {user ? (
               <>
                 <TicketStub
@@ -670,6 +675,61 @@ export default function HomePage() {
                     </a>
                   </div>
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* Quick Access - fills empty space */}
+            <Card>
+              <CardContent className="p-5 space-y-3">
+                <div className="font-display text-xs font-bold text-foreground">
+                  Quick Access
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href="/learning"
+                    className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-muted/30 p-3 hover:border-primary/40 transition-colors min-h-[60px]"
+                  >
+                    <BookOpen className="h-5 w-5 text-secondary" />
+                    <span className="text-[11px] font-semibold text-foreground">Past Papers</span>
+                  </Link>
+                  <Link
+                    href="/events"
+                    className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-muted/30 p-3 hover:border-primary/40 transition-colors min-h-[60px]"
+                  >
+                    <Calendar className="h-5 w-5 text-primary" />
+                    <span className="text-[11px] font-semibold text-foreground">Events</span>
+                  </Link>
+                  <Link
+                    href="/housing"
+                    className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-muted/30 p-3 hover:border-primary/40 transition-colors min-h-[60px]"
+                  >
+                    <Home className="h-5 w-5 text-amber-600" />
+                    <span className="text-[11px] font-semibold text-foreground">Housing</span>
+                  </Link>
+                  <Link
+                    href="/bookings"
+                    className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-muted/30 p-3 hover:border-primary/40 transition-colors min-h-[60px]"
+                  >
+                    <Wrench className="h-5 w-5 text-slate-600" />
+                    <span className="text-[11px] font-semibold text-foreground">Bookings</span>
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Campus Info */}
+            <Card className="bg-canopy text-on-canopy border-canopy">
+              <CardContent className="p-5 space-y-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4" />
+                  <span className="font-display text-xs font-bold">CampusFlow Pro</span>
+                </div>
+                <p className="text-[11px] leading-relaxed opacity-90">
+                  Your unified campus super-app for Haramaya University. Verified merchants, live shuttle schedules, academic resources, and campus services — all in one place.
+                </p>
+                <Button asChild size="sm" variant="secondary" className="w-full text-xs">
+                  <Link href="/directory">Explore All Services</Link>
+                </Button>
               </CardContent>
             </Card>
           </aside>
