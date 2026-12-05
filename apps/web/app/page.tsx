@@ -9,12 +9,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { TicketStub } from '@/components/ui/ticket-stub';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
+import { ProductCard } from '@/components/product-card';
 import { useToast } from '@/components/ui/toast';
 import { useAuth } from '@/lib/auth-context';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, resolveMediaUrl } from '@/lib/api-client';
 import { formatETB } from '@/lib/utils';
 import { hasStudentAccess, hasMerchantAccess, hasAdminAccess, getPrimaryRoleLabel } from '@/lib/roles';
-import { MERCHANT_TYPES, getMerchantType } from '@/lib/merchant-categories';
+import { getMerchantType } from '@/lib/merchant-categories';
 import {
   Bus,
   Coffee,
@@ -27,6 +28,8 @@ import {
   GraduationCap,
   Copy,
   LogIn,
+  Image as ImageIcon,
+  Tag,
 } from 'lucide-react';
 import { HeroBand, ServiceConstellation, HappeningNowStrip } from '@/components/hero-band';
 
@@ -50,7 +53,23 @@ interface BusinessSummary {
   name: string;
   description: string | null;
   type?: string;
-  products?: { id: string; name: string; priceMinor: number | string }[];
+  imageUrl?: string | null;
+  products?: BusinessProduct[];
+}
+
+interface ProductSummary {
+  id: string;
+  name: string;
+  priceMinor: number | string;
+  imageUrl?: string | null;
+  business?: { id: string; name: string };
+}
+
+interface BusinessProduct {
+  id: string;
+  name: string;
+  priceMinor: number | string;
+  imageUrl?: string | null;
 }
 
 interface AnnouncementSummary {
@@ -79,6 +98,7 @@ export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [trips, setTrips] = useState<TripSummary[]>([]);
   const [businesses, setBusinesses] = useState<BusinessSummary[]>([]);
+  const [trendingProducts, setTrendingProducts] = useState<ProductSummary[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementSummary[]>([]);
   const [studentProfile, setStudentProfile] = useState<StudentMe | null>(null);
   const [wallet, setWallet] = useState<WalletMe | null>(null);
@@ -92,10 +112,11 @@ export default function HomePage() {
     async function loadPulse() {
       setIsLoading(true);
       try {
-        const [campusesRes, tripsRes, bizRes] = await Promise.allSettled([
+        const [campusesRes, tripsRes, bizRes, productsRes] = await Promise.allSettled([
           apiClient<{ id: string }[]>('/campuses'),
           apiClient<TripSummary[]>('/transport/trips'),
           apiClient<BusinessSummary[]>('/businesses'),
+          apiClient<ProductSummary[]>('/products'),
         ]);
 
         if (!active) return;
@@ -109,6 +130,10 @@ export default function HomePage() {
 
         if (bizRes.status === 'fulfilled') {
           setBusinesses(bizRes.value.slice(0, 4));
+        }
+
+        if (productsRes.status === 'fulfilled') {
+          setTrendingProducts(productsRes.value.slice(0, 8));
         }
 
         if (campusesRes.status === 'fulfilled' && campusesRes.value.length > 0) {
@@ -163,6 +188,110 @@ export default function HomePage() {
       });
     }
   };
+
+  // Product mini-item component with local image error state
+  function ProductMiniItem({ item, shopId }: { item: BusinessProduct; shopId: string }) {
+    const itemSrc = item.imageUrl ? resolveMediaUrl(item.imageUrl) : null;
+    const [itemImgFailed, setItemImgFailed] = React.useState(false);
+    const showItemImage = itemSrc && !itemImgFailed;
+
+    return (
+      <Link
+        href={`/shop/${shopId}`}
+        className="relative aspect-square rounded-lg bg-muted/50 overflow-hidden group/item"
+      >
+        {showItemImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={itemSrc}
+            alt={item.name}
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover/item:scale-110"
+            onError={() => setItemImgFailed(true)}
+          />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center bg-muted">
+            <ImageIcon className="h-4 w-4 text-muted-foreground/50" />
+          </div>
+        )}
+        {/* Price overlay */}
+        <div className="absolute bottom-0 left-0 right-0 bg-black/60 backdrop-blur-sm px-1.5 py-0.5">
+          <span className="block text-[10px] font-bold text-amber-400">
+            {formatETB(item.priceMinor)}
+          </span>
+        </div>
+      </Link>
+    );
+  }
+
+  // Merchant card component with local image error state
+  function MerchantCard({ biz }: { biz: BusinessSummary }) {
+    const headerSrc = biz.imageUrl ? resolveMediaUrl(biz.imageUrl) : null;
+    const [headerImgFailed, setHeaderImgFailed] = React.useState(false);
+    const showHeader = headerSrc && !headerImgFailed;
+
+    return (
+      <div className="rounded-xl border border-border bg-card overflow-hidden hover:border-primary/40 transition-colors group">
+        {/* Merchant photo header */}
+        <div className="relative h-32 bg-gradient-to-br from-canopy to-secondary/20">
+          {showHeader ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={headerSrc}
+              alt={biz.name}
+              className="absolute inset-0 h-full w-full object-cover"
+              onError={() => setHeaderImgFailed(true)}
+            />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <Store className="h-10 w-10 text-on-canopy/50" />
+            </div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+          {/* Verification badge overlay */}
+          <div className="absolute top-2 right-2">
+            <Badge variant="success" className="bg-white/90 backdrop-blur-sm text-xs font-bold">
+              ✓ Verified
+            </Badge>
+          </div>
+        </div>
+
+        {/* Merchant info */}
+        <div className="p-3 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="font-display font-bold text-sm text-foreground leading-tight line-clamp-1">
+              {biz.name}
+            </h3>
+            {biz.type && (() => {
+              const tc = getMerchantType(biz.type);
+              return (
+                <Badge className={`${tc.color} border shrink-0 text-[10px] px-1.5 py-0`}>
+                  {tc.label}
+                </Badge>
+              );
+            })()}
+          </div>
+
+          {/* Product mini-grid */}
+          {biz.products && biz.products.length > 0 && (
+            <div className="grid grid-cols-3 gap-1.5 pt-1">
+              {biz.products.slice(0, 3).map((item) => (
+                <ProductMiniItem key={item.id} item={item} shopId={biz.id} />
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between pt-1">
+            <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+              <MapPin className="h-3 w-3" /> Bate Campus
+            </span>
+            <Button asChild size="sm" className="h-7 text-xs px-3">
+              <Link href={`/shop/${biz.id}`}>View Menu</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <AppShell>
@@ -271,45 +400,25 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            {/* Campus Services & Shops */}
-            <section className="rounded-xl border border-border bg-card p-5">
-              <h2 className="font-display text-base font-bold text-foreground mb-3">
-                Campus Services &amp; Shops
-              </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {MERCHANT_TYPES.map((t) => {
-                  const Icon = t.icon;
-                  return (
-                    <Link
-                      key={t.id}
-                      href={`/directory?type=${t.id}`}
-                      className={`flex items-center gap-2.5 rounded-xl border p-3 min-h-[44px] hover:border-primary/40 transition-colors ${t.color}`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className="text-xs font-semibold text-foreground">{t.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
 
-            {/* Verified Campus Merchants */}
+
+            {/* Verified Campus Merchants - AliExpress-style showcase */}
             <Card>
               <CardHeader className="pb-3 flex-row items-center justify-between space-y-0 border-b border-border">
                 <div>
                   <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
                     <Coffee className="h-4 w-4 text-primary" />
-                    Verified Campus Merchants
+                    Top Campus Merchants
                   </h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Browse verified shops, cafeterias, and service providers on campus.
+                    Verified shops with hot deals and full menus.
                   </p>
                 </div>
                 <Link
                   href="/directory"
                   className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0 whitespace-nowrap ml-2"
                 >
-                  Browse Directory <ChevronRight className="h-3.5 w-3.5" />
+                  All Merchants <ChevronRight className="h-3.5 w-3.5" />
                 </Link>
               </CardHeader>
 
@@ -329,56 +438,61 @@ export default function HomePage() {
                     actionHref="/directory"
                   />
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {businesses.map((biz) => (
-                      <div
-                        key={biz.id}
-                        className="rounded-xl border border-border bg-muted/30 p-4 flex flex-col justify-between gap-3 hover:border-primary/40 transition-colors"
+                      <MerchantCard key={biz.id} biz={biz} />
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Trending Products - AliExpress-style hot deals */}
+            <Card>
+              <CardHeader className="pb-3 flex-row items-center justify-between space-y-0 border-b border-border">
+                <div>
+                  <h2 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                    <Tag className="h-4 w-4 text-amber-500" />
+                    Hot Deals
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Trending items across all campus merchants.
+                  </p>
+                </div>
+                <Link
+                  href="/marketplace"
+                  className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 shrink-0 whitespace-nowrap ml-2"
+                >
+                  Marketplace <ChevronRight className="h-3.5 w-3.5" />
+                </Link>
+              </CardHeader>
+
+              <CardContent className="pt-5">
+                {isLoading ? (
+                  <LoadingState label="Loading hot deals..." count={4} />
+                ) : trendingProducts.length === 0 ? (
+                  <EmptyState
+                    icon={<Tag className="h-5 w-5" />}
+                    title="No products listed yet"
+                    description="Merchants haven't added items to the marketplace."
+                    actionLabel="Browse Marketplace"
+                    actionHref="/marketplace"
+                  />
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                    {trendingProducts.map((product) => (
+                      <Link
+                        key={product.id}
+                        href={product.business?.id ? `/shop/${product.business.id}` : '/marketplace'}
+                        className="block"
                       >
-                        <div className="space-y-1.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <h3 className="font-display font-bold text-sm text-foreground leading-snug">
-                              {biz.name}
-                            </h3>
-                            <div className="flex flex-wrap items-center justify-end gap-1">
-                              {biz.type && (() => {
-                                const tc = getMerchantType(biz.type);
-                                const TIcon = tc.icon;
-                                return (
-                                  <Badge className={`${tc.color} border shrink-0`}>
-                                    <TIcon className="w-3 h-3 mr-1" />
-                                    {tc.label}
-                                  </Badge>
-                                );
-                              })()}
-                              <Badge variant="success" className="shrink-0">Verified</Badge>
-                            </div>
-                          </div>
-                          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                            {biz.description || 'Verified Haramaya campus merchant serving student meals and essentials.'}
-                          </p>
-                          {biz.products && biz.products.length > 0 && (
-                            <div className="flex flex-wrap gap-1 pt-1">
-                              {biz.products.slice(0, 3).map((item) => (
-                                <span
-                                  key={item.id}
-                                  className="rounded bg-card border border-border px-2 py-0.5 text-[11px] font-medium text-foreground"
-                                >
-                                  {item.name}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                        <div className="pt-2 border-t border-border flex items-center justify-between">
-                          <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                            <MapPin className="h-3 w-3" /> Bate Campus
-                          </span>
-                          <Button asChild size="sm">
-                            <Link href={`/shop/${biz.id}`}>View Menu</Link>
-                          </Button>
-                        </div>
-                      </div>
+                        <ProductCard
+                          name={product.name}
+                          priceMinor={product.priceMinor}
+                          imageUrl={product.imageUrl}
+                          meta={product.business?.name}
+                        />
+                      </Link>
                     ))}
                   </div>
                 )}
