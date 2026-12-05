@@ -41,15 +41,14 @@ interface ServiceTile {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   image: string;
-  wide?: boolean;
 }
 
 const SERVICE_TILES: ServiceTile[] = [
-  { href: '/directory', label: 'Cafes & Shops', icon: Coffee, image: '/uploads/products/buna.jpg', wide: true },
+  { href: '/directory', label: 'Cafes & Shops', icon: Coffee, image: '/uploads/products/buna.jpg' },
   { href: '/transport', label: 'Shuttles', icon: Bus, image: '/uploads/products/usbc-cable.jpg' },
   { href: '/housing', label: 'Housing', icon: Home, image: '/uploads/housing/apartment-bate.jpg' },
   { href: '/learning', label: 'Past Papers', icon: BookOpen, image: '/uploads/products/thesis-binding.jpg' },
-  { href: '/events', label: 'Events', icon: Calendar, image: '/uploads/products/croissant-tea.jpg', wide: true },
+  { href: '/events', label: 'Events', icon: Calendar, image: '/uploads/products/croissant-tea.jpg' },
   { href: '/bookings', label: 'Bookings', icon: Wrench, image: '/uploads/products/markers.jpg' },
   { href: '/marketplace', label: 'Marketplace', icon: Tag, image: '/uploads/products/mango-juice.jpg' },
   { href: '/maintenance', label: 'Maintenance', icon: ShieldCheck, image: '/uploads/products/laptop-diagnostics.jpg' },
@@ -82,12 +81,10 @@ function ServiceTileCard({ tile, index }: { tile: ServiceTile; index: number }) 
   return (
     <Link
       href={tile.href}
-      className={`group relative overflow-hidden rounded-2xl border border-border bg-card card-lift block ${
-        tile.wide ? 'sm:col-span-2' : ''
-      }`}
+      className="group relative overflow-hidden rounded-2xl border border-border bg-card card-lift block"
       style={{ ['--stagger' as string]: `${index * 60}ms` }}
     >
-      <div className={`relative w-full ${tile.wide ? 'aspect-[16/9] sm:aspect-[2/1]' : 'aspect-[4/3]'}`}>
+      <div className="relative w-full aspect-square">
         {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
