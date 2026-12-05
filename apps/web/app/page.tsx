@@ -254,8 +254,8 @@ export default function HomePage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
           {/* Verification badge overlay */}
           <div className="absolute top-2 right-2">
-            <Badge variant="success" className="bg-white/90 backdrop-blur-sm text-xs font-bold">
-              ✓ Verified
+            <Badge variant="success" className="bg-white/90 backdrop-blur-sm text-[10px] font-bold px-2 py-0.5">
+              Verified
             </Badge>
           </div>
         </div>
