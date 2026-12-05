@@ -1,4 +1,4 @@
-export function HillTexture() {
+export default function HillTexture() {
   return (
     <svg
       className="absolute inset-0 h-full w-full hidden sm:block"
