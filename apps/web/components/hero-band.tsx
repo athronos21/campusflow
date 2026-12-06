@@ -19,7 +19,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import HillTexture from '@/components/ui/hill-texture';
+
 import { resolveMediaUrl } from '@/lib/api-client';
 
 export interface HeroTrip {
@@ -131,33 +131,36 @@ export function HeroBand({
   }, []);
 
   return (
-    <section className="bg-dawn grain relative overflow-hidden rounded-3xl border border-border">
-      <div className="ambient-glow-ochre absolute -top-24 -right-24 h-[28rem] w-[28rem] rounded-full blur-3xl" />
-      <div className="ambient-glow-sage absolute -bottom-32 -left-24 h-[26rem] w-[26rem] rounded-full blur-3xl" />
-      <HillTexture />
+    <section className="relative overflow-hidden rounded-3xl border border-border">
+      {/* Background image with overlay */}
+      <div className="absolute inset-0">
+        <div className="absolute inset-0 bg-gradient-to-br from-black/85 via-black/70 to-black/60" />
+        <div className="absolute inset-0 bg-dawn opacity-20" />
+        {/* Campus background image */}
+        <div className="absolute inset-0 bg-[url('/uploads/housing/apartment-bate.jpg')] bg-cover bg-center" />
+      </div>
 
-      <div className="relative z-10 px-5 py-10 sm:px-10 sm:py-14 space-y-6">
-        <div className="max-w-2xl space-y-3">
-          <p className="animate-fade-rise text-xs font-bold uppercase tracking-[0.2em] text-secondary">
+      <div className="relative z-10 px-5 py-12 sm:px-10 sm:py-16 space-y-8">
+        <div className="max-w-3xl space-y-4">
+          <p className="text-sm font-semibold uppercase tracking-widest text-on-canopy">
             {greeting} · Haramaya University
           </p>
-          <h1 className="animate-fade-rise font-display text-4xl sm:text-5xl font-black tracking-tight text-foreground leading-[1.05]" style={{ ['--stagger' as string]: '60ms' }}>
+          <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white leading-[1.1]">
             Your campus,
             <br />
-            <span className="text-primary">alive.</span>
+            <span className="text-amber-400">alive.</span>
           </h1>
-          <p className="animate-fade-rise text-sm sm:text-base text-muted-foreground max-w-xl leading-relaxed" style={{ ['--stagger' as string]: '120ms' }}>
+          <p className="text-base sm:text-lg text-white/80 max-w-2xl leading-relaxed">
             Live cafeteria menus, Dire Dawa &amp; Harar shuttle seats, verified off-campus rooms, and exam archives — all in one place.
           </p>
         </div>
 
         <form
           onSubmit={onSearchSubmit}
-          className="animate-fade-rise flex max-w-xl flex-col gap-2.5 sm:flex-row"
-          style={{ ['--stagger' as string]: '180ms' }}
+          className="flex max-w-2xl flex-col gap-3 sm:flex-row"
         >
-          <div className="glass relative flex-1 rounded-full border border-border/70 shadow-[var(--card-shadow)]">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/60" />
             <Input
               id="pulse-search"
               name="q"
@@ -165,15 +168,15 @@ export function HeroBand({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search cafeterias, shuttles, past papers..."
-              className="h-12 rounded-full border-0 bg-transparent pl-11 pr-4 text-sm shadow-none focus-visible:ring-0"
+              className="h-14 rounded-xl border-0 bg-white/10 pl-12 pr-4 text-sm text-white placeholder:text-white/50 backdrop-blur-sm focus-visible:ring-2 focus-visible:ring-amber-400"
             />
           </div>
-          <Button type="submit" className="h-12 rounded-full px-6 font-bold">
+          <Button type="submit" className="h-14 rounded-xl px-8 font-bold bg-amber-500 hover:bg-amber-600 text-white">
             Search Shops
           </Button>
-          <Button asChild variant="outline" className="h-12 rounded-full px-5">
+          <Button asChild variant="outline" className="h-14 rounded-xl px-6 border-white/30 text-white hover:bg-white/10">
             <Link href="/merchant/register">
-              <Store className="mr-1.5 h-4 w-4 text-primary" />
+              <Store className="mr-2 h-5 w-5" />
               Open a Campus Shop
             </Link>
           </Button>
