@@ -134,10 +134,9 @@ export function HeroBand({
     <section className="relative overflow-hidden rounded-3xl border border-border">
       {/* Background image with overlay */}
       <div className="absolute inset-0">
-        <div className="absolute inset-0 bg-gradient-to-br from-black/85 via-black/70 to-black/60" />
-        <div className="absolute inset-0 bg-dawn opacity-20" />
-        {/* Campus background image */}
-        <div className="absolute inset-0 bg-[url('/uploads/housing/apartment-bate.jpg')] bg-cover bg-center" />
+        <div className="absolute inset-0 bg-gradient-to-br from-orange-900/70 via-purple-900/60 to-indigo-900/50" />
+        {/* 2D illustration background */}
+        <div className="absolute inset-0 bg-[url('/uploads/hero-background.jpg')] bg-cover bg-center" />
       </div>
 
       <div className="relative z-10 px-5 py-12 sm:px-10 sm:py-16 space-y-8">
