@@ -112,6 +112,7 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [tripsFailed, setTripsFailed] = useState(false);
   const [bizFailed, setBizFailed] = useState(false);
+  const [stats, setStats] = useState({ merchants: 0, students: 0, orders: 0 });
 
   useEffect(() => {
     let active = true;
@@ -119,11 +120,13 @@ export default function HomePage() {
     async function loadPulse() {
       setIsLoading(true);
       try {
-        const [campusesRes, tripsRes, bizRes, productsRes] = await Promise.allSettled([
+        const [campusesRes, tripsRes, bizRes, productsRes, usersRes, ordersRes] = await Promise.allSettled([
           apiClient<{ id: string }[]>('/campuses'),
           apiClient<TripSummary[]>('/transport/trips'),
           apiClient<BusinessSummary[]>('/businesses'),
           apiClient<ProductSummary[]>('/products'),
+          apiClient<{ id: string; roles: string[] }[]>('/users'),
+          apiClient<{ id: string }[]>('/orders'),
         ]);
 
         if (!active) return;
@@ -142,6 +145,19 @@ export default function HomePage() {
         if (productsRes.status === 'fulfilled') {
           setTrendingProducts(productsRes.value.slice(0, 8));
         }
+
+        // Calculate stats from real data
+        const merchantCount = bizRes.status === 'fulfilled' ? bizRes.value.length : 0;
+        const studentCount = usersRes.status === 'fulfilled'
+          ? usersRes.value.filter(u => u.roles.includes('student')).length
+          : 0;
+        const orderCount = ordersRes.status === 'fulfilled' ? ordersRes.value.length : 0;
+
+        setStats({
+          merchants: merchantCount,
+          students: studentCount,
+          orders: orderCount,
+        });
 
         if (campusesRes.status === 'fulfilled' && campusesRes.value.length > 0) {
           const campusId = campusesRes.value[0].id;
@@ -316,21 +332,21 @@ export default function HomePage() {
                 <div className="flex items-center justify-center w-10 h-10 mx-auto mb-2 rounded-lg bg-primary/10 text-primary">
                   <Store className="h-5 w-5" />
                 </div>
-                <div className="font-display text-2xl font-black text-foreground">50+</div>
+                <div className="font-display text-2xl font-black text-foreground">{stats.merchants}</div>
                 <div className="text-xs text-muted-foreground">Merchants</div>
               </div>
               <div className="bg-card/50 backdrop-blur-sm rounded-xl border border-border p-4 text-center">
                 <div className="flex items-center justify-center w-10 h-10 mx-auto mb-2 rounded-lg bg-secondary/10 text-secondary">
                   <Users className="h-5 w-5" />
                 </div>
-                <div className="font-display text-2xl font-black text-foreground">10K+</div>
+                <div className="font-display text-2xl font-black text-foreground">{stats.students}</div>
                 <div className="text-xs text-muted-foreground">Students</div>
               </div>
               <div className="bg-card/50 backdrop-blur-sm rounded-xl border border-border p-4 text-center">
                 <div className="flex items-center justify-center w-10 h-10 mx-auto mb-2 rounded-lg bg-amber-500/10 text-amber-600">
                   <ShoppingBag className="h-5 w-5" />
                 </div>
-                <div className="font-display text-2xl font-black text-foreground">25K+</div>
+                <div className="font-display text-2xl font-black text-foreground">{stats.orders}</div>
                 <div className="text-xs text-muted-foreground">Orders</div>
               </div>
             </div>
