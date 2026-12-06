@@ -35,6 +35,8 @@ import {
   Home,
   Wrench,
   ShieldCheck,
+  Users,
+  ShoppingBag,
 } from 'lucide-react';
 import { ServiceConstellation, HappeningNowStrip } from '@/components/hero-band';
 
@@ -285,25 +287,53 @@ export default function HomePage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        {/* Simple hero banner */}
+        {/* Stats hero banner */}
         <div className="bg-gradient-to-r from-canopy to-secondary/20 rounded-2xl border border-border p-6 sm:p-8">
-          <div className="max-w-2xl space-y-4">
-            <h1 className="font-display text-3xl sm:text-4xl font-black text-foreground">
-              CampusFlow
-            </h1>
-            <p className="text-base sm:text-lg text-muted-foreground">
-              Your campus super-app for Haramaya University
-            </p>
-            <form onSubmit={handleSearch} className="flex gap-2 sm:max-w-md">
-              <Input
-                type="text"
-                value={searchQuery}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-                placeholder="Search cafeterias, shuttles..."
-                className="flex-1"
-              />
-              <Button type="submit">Search</Button>
-            </form>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+            {/* Left: Branding and search */}
+            <div className="space-y-4">
+              <h1 className="font-display text-3xl sm:text-4xl font-black text-foreground">
+                CampusFlow
+              </h1>
+              <p className="text-base sm:text-lg text-muted-foreground">
+                Your campus super-app for Haramaya University
+              </p>
+              <form onSubmit={handleSearch} className="flex gap-2 sm:max-w-md">
+                <Input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+                  placeholder="Search cafeterias, shuttles..."
+                  className="flex-1"
+                />
+                <Button type="submit">Search</Button>
+              </form>
+            </div>
+
+            {/* Right: Stats cards */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="bg-card/50 backdrop-blur-sm rounded-xl border border-border p-4 text-center">
+                <div className="flex items-center justify-center w-10 h-10 mx-auto mb-2 rounded-lg bg-primary/10 text-primary">
+                  <Store className="h-5 w-5" />
+                </div>
+                <div className="font-display text-2xl font-black text-foreground">50+</div>
+                <div className="text-xs text-muted-foreground">Merchants</div>
+              </div>
+              <div className="bg-card/50 backdrop-blur-sm rounded-xl border border-border p-4 text-center">
+                <div className="flex items-center justify-center w-10 h-10 mx-auto mb-2 rounded-lg bg-secondary/10 text-secondary">
+                  <Users className="h-5 w-5" />
+                </div>
+                <div className="font-display text-2xl font-black text-foreground">10K+</div>
+                <div className="text-xs text-muted-foreground">Students</div>
+              </div>
+              <div className="bg-card/50 backdrop-blur-sm rounded-xl border border-border p-4 text-center">
+                <div className="flex items-center justify-center w-10 h-10 mx-auto mb-2 rounded-lg bg-amber-500/10 text-amber-600">
+                  <ShoppingBag className="h-5 w-5" />
+                </div>
+                <div className="font-display text-2xl font-black text-foreground">25K+</div>
+                <div className="text-xs text-muted-foreground">Orders</div>
+              </div>
+            </div>
           </div>
         </div>
 
