@@ -5,7 +5,8 @@
     "paths": {
       "@campusflow/contracts": ["./packages/contracts/src"],
       "@campusflow/design-system": ["./packages/design-system/src"]
-    }
+    },
+    "ignoreDeprecations": "5.0"
   },
   "ts-node": {
     "transpileOnly": true
