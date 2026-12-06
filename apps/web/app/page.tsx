@@ -24,7 +24,6 @@ import {
   PhoneCall,
   CreditCard,
   ArrowRight,
-  MapPin,
   GraduationCap,
   Copy,
   LogIn,
@@ -203,14 +202,14 @@ export default function HomePage() {
     return (
       <Link
         href={`/shop/${shopId}`}
-        className="relative aspect-square rounded-lg bg-muted/50 overflow-hidden group/item"
+        className="relative aspect-square rounded-lg bg-muted/50 overflow-hidden group/item hover:ring-2 hover:ring-primary/50 transition-all duration-200"
       >
         {showItemImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={itemSrc}
             alt={item.name}
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover/item:scale-110"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover/item:scale-110"
             onError={() => setItemImgFailed(true)}
           />
         ) : (
@@ -228,73 +227,55 @@ export default function HomePage() {
     );
   }
 
-  // Merchant card component with local image error state
+  // Merchant card component
   function MerchantCard({ biz }: { biz: BusinessSummary }) {
-    const headerSrc = biz.imageUrl ? resolveMediaUrl(biz.imageUrl) : null;
-    const [headerImgFailed, setHeaderImgFailed] = React.useState(false);
-    const showHeader = headerSrc && !headerImgFailed;
-
     return (
-      <div className="rounded-xl border border-border bg-card overflow-hidden hover:border-primary/40 transition-colors group">
-        {/* Merchant photo header */}
-        <div className="relative h-20 bg-gradient-to-br from-canopy to-secondary/20">
-          {showHeader ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={headerSrc}
-              alt={biz.name}
-              className="absolute inset-0 h-full w-full object-cover"
-              onError={() => setHeaderImgFailed(true)}
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <Store className="h-10 w-10 text-on-canopy/50" />
-            </div>
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-          {/* Verification badge overlay */}
-          <div className="absolute top-2 right-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-green-500 text-white shadow-sm">
-              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+      <div className="rounded-xl border border-border bg-card overflow-hidden hover:border-primary/40 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group cursor-pointer">
+        {/* HEADER: Name */}
+        <div className="bg-gradient-to-r from-canopy to-secondary/20 px-4 py-3 border-b border-border">
+          <div className="flex items-center justify-between">
+            <h3 className="font-display font-bold text-base text-foreground leading-tight line-clamp-1">
+              {biz.name}
+            </h3>
+            {/* Verification badge */}
+            <div className="flex h-5 w-5 items-center justify-center rounded-full bg-green-500 text-white shadow-sm">
+              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
             </div>
           </div>
         </div>
 
-        {/* Merchant info */}
-        <div className="p-3 space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-display font-bold text-sm text-foreground leading-tight line-clamp-1">
-              {biz.name}
-            </h3>
-            {biz.type && (() => {
-              const tc = getMerchantType(biz.type);
-              return (
-                <Badge className={`${tc.color} border shrink-0 text-[10px] px-1.5 py-0`}>
-                  {tc.label}
-                </Badge>
-              );
-            })()}
-          </div>
-
-          {/* Product mini-grid */}
+        {/* BODY: Photos and description */}
+        <div className="p-4 space-y-3">
+          {/* Product photos */}
           {biz.products && biz.products.length > 0 && (
-            <div className="grid grid-cols-3 gap-1.5 pt-1">
+            <div className="grid grid-cols-3 gap-2">
               {biz.products.slice(0, 3).map((item) => (
                 <ProductMiniItem key={item.id} item={item} shopId={biz.id} />
               ))}
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-1">
-            <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-              <MapPin className="h-3 w-3" /> Bate Campus
-            </span>
-            <Button asChild size="sm" className="h-7 text-xs px-3">
-              <Link href={`/shop/${biz.id}`}>View Menu</Link>
-            </Button>
-          </div>
+          {/* Description */}
+          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+            {biz.description || 'Verified Haramaya campus merchant serving student meals and essentials.'}
+          </p>
+        </div>
+
+        {/* FOOTER: Type of service */}
+        <div className="px-4 py-3 bg-muted/30 border-t border-border flex items-center justify-between">
+          {biz.type && (() => {
+            const tc = getMerchantType(biz.type);
+            return (
+              <Badge className={`${tc.color} border text-[10px] px-2 py-0.5`}>
+                {tc.label}
+              </Badge>
+            );
+          })()}
+          <Button asChild size="sm" className="h-7 text-xs px-3 hover:bg-primary/90">
+            <Link href={`/shop/${biz.id}`}>View Menu</Link>
+          </Button>
         </div>
       </div>
     );
