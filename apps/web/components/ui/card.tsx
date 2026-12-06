@@ -1,12 +1,18 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
-const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
+interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  lift?: boolean;
+  variant?: 'default' | 'atmospheric';
+}
+
+const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  ({ className, lift = true, variant = 'default', ...props }, ref) => (
     <div
       ref={ref}
       className={cn(
-        'rounded-2xl border border-border bg-card text-card-foreground shadow-[var(--card-shadow)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--card-shadow-hover)]',
+        'rounded-2xl border border-border bg-card text-card-foreground shadow-[var(--card-shadow)] transition-[transform,box-shadow] duration-200',
+        lift && 'hover:-translate-y-0.5 hover:shadow-[var(--card-shadow-hover)]',
         className,
       )}
       {...props}
