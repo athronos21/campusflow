@@ -273,7 +273,7 @@ export default function LearningPage() {
             }}
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
             {filteredResources.map((res) => {
               const visual = getTypeVisual(res.resourceType);
               const TypeIcon = visual.icon;

@@ -210,7 +210,7 @@ export default function ShopDetailPage() {
                   description="This merchant hasn't published active menu items yet."
                 />
               ) : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
                   {business.products.map((product) => {
                     const qty = getProductQty(product.id);
                     const available = product.isAvailable !== false;

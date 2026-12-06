@@ -251,7 +251,7 @@ export default function MerchantMenuPage() {
             {products.length} {products.length === 1 ? 'Item' : 'Items'} in Catalog
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
             {products.map((item) => {
               const isUpdatingThisPhoto = updatingPhotoId === item.id;
 

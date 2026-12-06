@@ -229,7 +229,7 @@ export default function HousingPage() {
               onAction={() => setPropertyFilter('all')}
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
               {filteredListings.map((listing) => (
                 <Card key={listing.id} className="overflow-hidden flex flex-col justify-between group">
                   <div>

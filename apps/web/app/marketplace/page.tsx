@@ -244,7 +244,7 @@ export default function MarketplacePage() {
             onAction={() => setIsModalOpen(true)}
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
             {filteredItems.map((item) => (
               <ProductCard
                 key={item.id}

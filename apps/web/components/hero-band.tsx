@@ -103,7 +103,7 @@ export function ServiceConstellation() {
       <h2 className="font-display text-lg font-bold text-foreground px-1">
         Explore campus life
       </h2>
-      <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
+      <div className="grid grid-cols-4 sm:grid-cols-[repeat(auto-fit,minmax(100px,1fr))] gap-3">
         {SERVICE_TILES.map((tile, i) => (
           <div key={tile.href + tile.label} className="animate-fade-rise" style={{ ['--stagger' as string]: `${i * 60}ms` }}>
             <ServiceTileCard tile={tile} index={i} />

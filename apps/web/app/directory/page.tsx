@@ -294,7 +294,7 @@ function DirectoryContent() {
           }}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5">
           {filteredBusinesses.map((b) => {
             const typeConfig = getMerchantType(b.type);
             const TypeIcon = typeConfig.icon;

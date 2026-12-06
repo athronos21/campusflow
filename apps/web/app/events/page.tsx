@@ -208,7 +208,7 @@ export default function EventsPage() {
               onAction={() => setCategoryFilter('All')}
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
               {filteredEvents.map((event) => {
                 const isRsvpd = myRsvps.some((r) => r.eventId === event.id);
                 const startsDate = new Date(event.startsAt);
@@ -313,7 +313,7 @@ export default function EventsPage() {
             onAction={() => setActiveTab('events')}
           />
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
             {myRsvps.map((rsvp) => (
               <TicketStub
                 key={rsvp.id}

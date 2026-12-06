@@ -329,7 +329,7 @@ export default function TransportPage() {
                 onAction={selectedDestination !== 'all' ? () => setSelectedDestination('all') : undefined}
               />
             ) : (
-              <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
                 {filteredTrips.map((trip) => {
                   const depDate = new Date(trip.departureTime);
                   const isLowSeats = trip.availableSeats <= 3;
@@ -414,7 +414,7 @@ export default function TransportPage() {
             onAction={() => setActiveTab('trips')}
           />
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-5">
             {userTickets.map((ticket) => {
               const depDate = ticket.trip ? new Date(ticket.trip.departureTime) : null;
               const isPaid = ticket.paymentStatus === 'paid';

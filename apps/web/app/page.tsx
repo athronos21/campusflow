@@ -237,7 +237,7 @@ export default function HomePage() {
     return (
       <div className="rounded-xl border border-border bg-card overflow-hidden hover:border-primary/40 transition-colors group">
         {/* Merchant photo header */}
-        <div className="relative h-32 bg-gradient-to-br from-canopy to-secondary/20">
+        <div className="relative h-20 bg-gradient-to-br from-canopy to-secondary/20">
           {showHeader ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -445,7 +445,7 @@ export default function HomePage() {
                     actionHref="/directory"
                   />
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
                     {businesses.map((biz) => (
                       <MerchantCard key={biz.id} biz={biz} />
                     ))}
@@ -486,7 +486,7 @@ export default function HomePage() {
                     actionHref="/marketplace"
                   />
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
                     {trendingProducts.map((product) => (
                       <Link
                         key={product.id}
