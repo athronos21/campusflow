@@ -74,6 +74,24 @@ async function main() {
       },
     },
   });
+
+  const driverUser = await prisma.user.upsert({
+    where: { email: 'driver@campusflow.et' },
+    update: { passwordHash: defaultPasswordHash },
+    create: {
+      email: 'driver@campusflow.et',
+      phone: '+251933445566',
+      displayName: 'Mulualem Tesfaye',
+      status: 'active',
+      passwordHash: defaultPasswordHash,
+      memberships: {
+        create: {
+          campusId: haramaya.id,
+          role: CampusRole.driver,
+        },
+      },
+    },
+  });
   console.log('Test users created (admin, merchant, student)');
 
   // 3. Create Categories
@@ -574,7 +592,78 @@ async function main() {
     ],
   });
 
-  // 7. Create Housing Listings (Service 05)
+  // 7. Create Driver Profiles (Service 04 Extension)
+  console.log('Seeding driver profiles...');
+  const existingDriverCount = await prisma.driver.count({
+    where: { userId: driverUser.id },
+  });
+
+  if (existingDriverCount === 0) {
+    await prisma.driver.create({
+      data: {
+        userId: driverUser.id,
+        vehicleType: 'sedan',
+        vehiclePlate: 'AA-5678-CD',
+        vehicleColor: 'White',
+        licenseNumber: 'DL-9876543',
+        licenseExpiry: new Date('2028-12-31'),
+        status: 'verified',
+        isVerified: true,
+        rating: 4.8,
+        totalTrips: 156,
+        verifiedAt: new Date(),
+      },
+    });
+    console.log('Driver profile created for Mulualem Tesfaye');
+  }
+
+  // 8. Create Driver Trips (Ride-sharing)
+  console.log('Seeding driver trips...');
+  const driver = await prisma.driver.findUnique({
+    where: { userId: driverUser.id },
+  });
+
+  if (driver) {
+    const existingDriverTripsCount = await prisma.driverTrip.count({
+      where: { driverId: driver.id },
+    });
+
+    if (existingDriverTripsCount === 0) {
+      const now = new Date();
+      const driverTripTime1 = new Date(now.getTime() + 1 * 60 * 60 * 1000); // in 1 hour
+      const driverTripTime2 = new Date(now.getTime() + 3 * 60 * 60 * 1000); // in 3 hours
+
+      await prisma.driverTrip.createMany({
+        data: [
+          {
+            driverId: driver.id,
+            routeId: routeDireDawa.id,
+            origin: 'Haramaya Main Campus',
+            destination: 'Dire Dawa',
+            departureTime: driverTripTime1,
+            arrivalTime: new Date(driverTripTime1.getTime() + 45 * 60 * 1000),
+            availableSeats: 3,
+            priceMinor: BigInt(6000), // 60.00 ETB
+            status: 'scheduled',
+          },
+          {
+            driverId: driver.id,
+            routeId: routeHarar.id,
+            origin: 'Haramaya Main Campus',
+            destination: 'Harar',
+            departureTime: driverTripTime2,
+            arrivalTime: new Date(driverTripTime2.getTime() + 25 * 60 * 1000),
+            availableSeats: 2,
+            priceMinor: BigInt(4000), // 40.00 ETB
+            status: 'scheduled',
+          },
+        ],
+      });
+      console.log('Driver trips created for Mulualem Tesfaye');
+    }
+  }
+
+  // 9. Create Housing Listings (Service 05)
   console.log('Seeding Housing & Accommodation listings...');
   const existingHousingCount = await prisma.housingListing.count({
     where: { campusId: haramaya.id },

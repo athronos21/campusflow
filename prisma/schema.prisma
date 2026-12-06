@@ -19,6 +19,7 @@ enum CampusRole {
   merchant_staff
   campus_moderator
   campus_admin
+  driver
 }
 
 enum MembershipStatus {
@@ -95,6 +96,24 @@ enum ReservationStatus {
   confirmed
   boarded
   cancelled
+}
+
+enum DriverVehicleType {
+  sedan
+  taxi
+  suv
+  minivan
+  bus
+  coaster
+  motorcycle
+  tricycle
+}
+
+enum DriverStatus {
+  pending
+  verified
+  rejected
+  suspended
 }
 
 enum HousingPropertyType {
@@ -246,6 +265,7 @@ model User {
   studentProfile     StudentProfile?
   wallet             Wallet?
   staffMealScans     MealScanLog[]           @relation("StaffMealScans")
+  driver             Driver?
 
   @@map("users")
 }
@@ -483,6 +503,29 @@ model TransportOperator {
   @@map("transport_operators")
 }
 
+model Driver {
+  id              String            @id @default(uuid()) @db.Uuid
+  userId          String            @map("user_id") @db.Uuid
+  vehicleType     DriverVehicleType @map("vehicle_type")
+  vehiclePlate    String            @map("vehicle_plate")
+  vehicleColor    String?
+  licenseNumber   String            @map("license_number")
+  licenseExpiry   DateTime?         @map("license_expiry")
+  status          DriverStatus      @default(pending)
+  isVerified      Boolean           @default(false) @map("is_verified")
+  rating          Float?            @default(0)
+  totalTrips      Int               @default(0) @map("total_trips")
+  verifiedAt      DateTime?         @map("verified_at")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trips  DriverTrip[]
+
+  @@unique([userId])
+  @@map("drivers")
+}
+
 model TransportRoute {
   id                   String   @id @default(uuid()) @db.Uuid
   campusId             String?  @map("campus_id") @db.Uuid
@@ -495,8 +538,9 @@ model TransportRoute {
   isActive             Boolean  @default(true) @map("is_active")
   createdAt            DateTime @default(now()) @map("created_at")
 
-  campus Campus? @relation(fields: [campusId], references: [id], onDelete: SetNull)
-  trips  Trip[]
+  campus     Campus?       @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  trips      Trip[]
+  driverTrips DriverTrip[]
 
   @@map("transport_routes")
 }
@@ -546,6 +590,27 @@ model TicketReservation {
   @@unique([tripId, seatNumber])
   @@index([passengerId, createdAt(sort: Desc)], name: "idx_reservations_passenger")
   @@map("ticket_reservations")
+}
+
+model DriverTrip {
+  id             String              @id @default(uuid()) @db.Uuid
+  driverId       String              @map("driver_id") @db.Uuid
+  routeId        String              @map("route_id") @db.Uuid
+  origin         String
+  destination    String
+  departureTime  DateTime            @map("departure_time")
+  arrivalTime    DateTime?           @map("arrival_time")
+  availableSeats Int                 @map("available_seats")
+  priceMinor     BigInt              @map("price_minor")
+  currency       String              @default("ETB") @db.Char(3)
+  status         TransportTripStatus @default(scheduled)
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  driver Driver          @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  route  TransportRoute  @relation(fields: [routeId], references: [id], onDelete: Restrict)
+
+  @@index([driverId, departureTime], name: "idx_driver_trips_driver_departure")
+  @@map("driver_trips")
 }
 
 model HousingListing {

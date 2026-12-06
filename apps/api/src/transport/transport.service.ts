@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { SearchTripsQueryDto, CreateTicketReservationDto } from './dto/transport.dto';
+import { SearchTripsQueryDto, CreateTicketReservationDto, RegisterDriverDto, CreateDriverTripDto } from './dto/transport.dto';
 import { randomBytes } from 'crypto';
 
 @Injectable()
@@ -234,5 +234,160 @@ export class TransportService {
         amountMinor: updated.amountMinor.toString(),
       };
     });
+  }
+
+  async registerDriver(userId: string, dto: RegisterDriverDto) {
+    // Check if user already has a driver profile
+    const existingDriver = await this.prisma.driver.findUnique({
+      where: { userId },
+    });
+
+    if (existingDriver) {
+      throw new ConflictException('You already have a driver profile');
+    }
+
+    const driver = await this.prisma.driver.create({
+      data: {
+        userId,
+        vehicleType: dto.vehicleType as any,
+        vehiclePlate: dto.vehiclePlate,
+        vehicleColor: dto.vehicleColor,
+        licenseNumber: dto.licenseNumber,
+        licenseExpiry: dto.licenseExpiry ? new Date(dto.licenseExpiry) : null,
+        status: 'pending',
+      },
+    });
+
+    return {
+      ...driver,
+      vehicleType: driver.vehicleType,
+    };
+  }
+
+  async getDriverProfile(userId: string) {
+    const driver = await this.prisma.driver.findUnique({
+      where: { userId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            displayName: true,
+            phone: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    if (!driver) {
+      throw new NotFoundException('Driver profile not found');
+    }
+
+    return {
+      ...driver,
+      vehicleType: driver.vehicleType,
+    };
+  }
+
+  async searchDriverTrips(query: SearchTripsQueryDto) {
+    const whereClause: any = {
+      status: 'scheduled',
+      departureTime: {
+        gte: new Date(),
+      },
+    };
+
+    if (query.origin || query.destination) {
+      whereClause.OR = [];
+      if (query.origin) {
+        whereClause.OR.push({ origin: { contains: query.origin, mode: 'insensitive' } });
+      }
+      if (query.destination) {
+        whereClause.OR.push({ destination: { contains: query.destination, mode: 'insensitive' } });
+      }
+    }
+
+    if (query.date) {
+      const startOfDay = new Date(query.date);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(query.date);
+      endOfDay.setHours(23, 59, 59, 999);
+      whereClause.departureTime = {
+        gte: startOfDay,
+        lte: endOfDay,
+      };
+    }
+
+    const trips = await this.prisma.driverTrip.findMany({
+      where: whereClause,
+      include: {
+        driver: {
+          include: {
+            user: {
+              select: {
+                displayName: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        route: true,
+      },
+      orderBy: { departureTime: 'asc' },
+    });
+
+    return trips.map((trip) => ({
+      ...trip,
+      priceMinor: trip.priceMinor.toString(),
+      driver: {
+        ...trip.driver,
+        vehicleType: trip.driver.vehicleType,
+      },
+    }));
+  }
+
+  async createDriverTrip(userId: string, dto: CreateDriverTripDto) {
+    const driver = await this.prisma.driver.findUnique({
+      where: { userId },
+    });
+
+    if (!driver) {
+      throw new NotFoundException('Driver profile not found. Please register as a driver first.');
+    }
+
+    if (driver.status !== 'verified') {
+      throw new BadRequestException('Your driver profile must be verified before creating trips');
+    }
+
+    const trip = await this.prisma.driverTrip.create({
+      data: {
+        driverId: driver.id,
+        routeId: dto.routeId,
+        origin: dto.origin,
+        destination: dto.destination,
+        departureTime: new Date(dto.departureTime),
+        arrivalTime: dto.arrivalTime ? new Date(dto.arrivalTime) : null,
+        availableSeats: dto.availableSeats,
+        priceMinor: BigInt(dto.priceMinor),
+        status: 'scheduled',
+      },
+      include: {
+        driver: {
+          include: {
+            user: true,
+          },
+        },
+        route: true,
+      },
+    });
+
+    return {
+      ...trip,
+      priceMinor: trip.priceMinor.toString(),
+      driver: {
+        ...trip.driver,
+        vehicleType: trip.driver.vehicleType,
+      },
+    };
   }
 }
