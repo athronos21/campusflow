@@ -444,62 +444,135 @@ async function main() {
     });
   }
 
-  const existingTripsCount = await prisma.trip.count({
+  // Delete old trips to avoid conflicts and ensure fresh upcoming trips
+  await prisma.trip.deleteMany({
     where: { routeId: { in: [routeDireDawa.id, routeHarar.id, routeAddis.id] } },
   });
 
-  if (existingTripsCount === 0) {
-    const now = new Date();
-    const tripTime1 = new Date(now.getTime() + 2 * 60 * 60 * 1000); // in 2 hours
-    const tripTime2 = new Date(now.getTime() + 4 * 60 * 60 * 1000); // in 4 hours
-    const tomorrowMorning = new Date(now);
-    tomorrowMorning.setDate(tomorrowMorning.getDate() + 1);
-    tomorrowMorning.setHours(6, 0, 0, 0);
+  const now = new Date();
+  const tripTime1 = new Date(now.getTime() + 2 * 60 * 60 * 1000); // in 2 hours
+  const tripTime2 = new Date(now.getTime() + 4 * 60 * 60 * 1000); // in 4 hours
+  const tripTime3 = new Date(now.getTime() + 6 * 60 * 60 * 1000); // in 6 hours
+  const tripTime4 = new Date(now.getTime() + 8 * 60 * 60 * 1000); // in 8 hours
+  const tomorrowMorning = new Date(now);
+  tomorrowMorning.setDate(tomorrowMorning.getDate() + 1);
+  tomorrowMorning.setHours(6, 0, 0, 0);
+  const tomorrowAfternoon = new Date(tomorrowMorning);
+  tomorrowAfternoon.setHours(14, 0, 0, 0);
+  const tomorrowEvening = new Date(tomorrowMorning);
+  tomorrowEvening.setHours(18, 0, 0, 0);
 
-    await prisma.trip.createMany({
-      data: [
-        {
-          operatorId: studentShuttle.id,
-          routeId: routeDireDawa.id,
-          vehicleNumber: 'HU-BUS-04',
-          vehicleType: 'Student Campus Coaster (30 Seats)',
-          departureTime: tripTime1,
-          arrivalTime: new Date(tripTime1.getTime() + 50 * 60 * 1000),
-          totalSeats: 30,
-          availableSeats: 26,
-          priceMinor: BigInt(8000), // 80.00 ETB
-          currency: 'ETB',
-          status: 'scheduled',
-        },
-        {
-          operatorId: studentShuttle.id,
-          routeId: routeHarar.id,
-          vehicleNumber: 'HU-MINI-08',
-          vehicleType: 'Campus HiAce Van (16 Seats)',
-          departureTime: tripTime2,
-          arrivalTime: new Date(tripTime2.getTime() + 30 * 60 * 1000),
-          totalSeats: 16,
-          availableSeats: 12,
-          priceMinor: BigInt(5000), // 50.00 ETB
-          currency: 'ETB',
-          status: 'scheduled',
-        },
-        {
-          operatorId: selamBus.id,
-          routeId: routeAddis.id,
-          vehicleNumber: 'ET-SELAM-912',
-          vehicleType: 'Luxury AC Coach (54 Seats)',
-          departureTime: tomorrowMorning,
-          arrivalTime: new Date(tomorrowMorning.getTime() + 9 * 60 * 60 * 1000),
-          totalSeats: 54,
-          availableSeats: 38,
-          priceMinor: BigInt(95000), // 950.00 ETB
-          currency: 'ETB',
-          status: 'scheduled',
-        },
-      ],
-    });
-  }
+  await prisma.trip.createMany({
+    data: [
+      // Dire Dawa routes
+      {
+        operatorId: studentShuttle.id,
+        routeId: routeDireDawa.id,
+        vehicleNumber: 'HU-BUS-04',
+        vehicleType: 'Student Campus Coaster (30 Seats)',
+        departureTime: tripTime1,
+        arrivalTime: new Date(tripTime1.getTime() + 50 * 60 * 1000),
+        totalSeats: 30,
+        availableSeats: 26,
+        priceMinor: BigInt(8000), // 80.00 ETB
+        currency: 'ETB',
+        status: 'scheduled',
+      },
+      {
+        operatorId: studentShuttle.id,
+        routeId: routeDireDawa.id,
+        vehicleNumber: 'HU-BUS-05',
+        vehicleType: 'Student Campus Coaster (30 Seats)',
+        departureTime: tripTime3,
+        arrivalTime: new Date(tripTime3.getTime() + 50 * 60 * 1000),
+        totalSeats: 30,
+        availableSeats: 28,
+        priceMinor: BigInt(8000), // 80.00 ETB
+        currency: 'ETB',
+        status: 'scheduled',
+      },
+      {
+        operatorId: studentShuttle.id,
+        routeId: routeDireDawa.id,
+        vehicleNumber: 'HU-BUS-06',
+        vehicleType: 'Student Campus Coaster (30 Seats)',
+        departureTime: tomorrowMorning,
+        arrivalTime: new Date(tomorrowMorning.getTime() + 50 * 60 * 1000),
+        totalSeats: 30,
+        availableSeats: 25,
+        priceMinor: BigInt(8000), // 80.00 ETB
+        currency: 'ETB',
+        status: 'scheduled',
+      },
+      // Harar routes
+      {
+        operatorId: studentShuttle.id,
+        routeId: routeHarar.id,
+        vehicleNumber: 'HU-MINI-08',
+        vehicleType: 'Campus HiAce Van (16 Seats)',
+        departureTime: tripTime2,
+        arrivalTime: new Date(tripTime2.getTime() + 30 * 60 * 1000),
+        totalSeats: 16,
+        availableSeats: 12,
+        priceMinor: BigInt(5000), // 50.00 ETB
+        currency: 'ETB',
+        status: 'scheduled',
+      },
+      {
+        operatorId: studentShuttle.id,
+        routeId: routeHarar.id,
+        vehicleNumber: 'HU-MINI-09',
+        vehicleType: 'Campus HiAce Van (16 Seats)',
+        departureTime: tripTime4,
+        arrivalTime: new Date(tripTime4.getTime() + 30 * 60 * 1000),
+        totalSeats: 16,
+        availableSeats: 14,
+        priceMinor: BigInt(5000), // 50.00 ETB
+        currency: 'ETB',
+        status: 'scheduled',
+      },
+      {
+        operatorId: studentShuttle.id,
+        routeId: routeHarar.id,
+        vehicleNumber: 'HU-MINI-10',
+        vehicleType: 'Campus HiAce Van (16 Seats)',
+        departureTime: tomorrowAfternoon,
+        arrivalTime: new Date(tomorrowAfternoon.getTime() + 30 * 60 * 1000),
+        totalSeats: 16,
+        availableSeats: 10,
+        priceMinor: BigInt(5000), // 50.00 ETB
+        currency: 'ETB',
+        status: 'scheduled',
+      },
+      // Addis routes
+      {
+        operatorId: selamBus.id,
+        routeId: routeAddis.id,
+        vehicleNumber: 'ET-SELAM-912',
+        vehicleType: 'Luxury AC Coach (54 Seats)',
+        departureTime: tomorrowMorning,
+        arrivalTime: new Date(tomorrowMorning.getTime() + 9 * 60 * 60 * 1000),
+        totalSeats: 54,
+        availableSeats: 38,
+        priceMinor: BigInt(95000), // 950.00 ETB
+        currency: 'ETB',
+        status: 'scheduled',
+      },
+      {
+        operatorId: selamBus.id,
+        routeId: routeAddis.id,
+        vehicleNumber: 'ET-SELAM-913',
+        vehicleType: 'Luxury AC Coach (54 Seats)',
+        departureTime: tomorrowEvening,
+        arrivalTime: new Date(tomorrowEvening.getTime() + 9 * 60 * 60 * 1000),
+        totalSeats: 54,
+        availableSeats: 42,
+        priceMinor: BigInt(95000), // 950.00 ETB
+        currency: 'ETB',
+        status: 'scheduled',
+      },
+    ],
+  });
 
   // 7. Create Housing Listings (Service 05)
   console.log('Seeding Housing & Accommodation listings...');
