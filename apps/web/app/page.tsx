@@ -7,6 +7,7 @@ import { AppShell } from '@/components/layout/app-shell';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { TicketStub } from '@/components/ui/ticket-stub';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { ProductCard } from '@/components/product-card';
@@ -35,7 +36,7 @@ import {
   Wrench,
   ShieldCheck,
 } from 'lucide-react';
-import { HeroBand, ServiceConstellation, HappeningNowStrip } from '@/components/hero-band';
+import { ServiceConstellation, HappeningNowStrip } from '@/components/hero-band';
 
 interface TripSummary {
   id: string;
@@ -284,12 +285,27 @@ export default function HomePage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        {/* Digital Bate hero: dawn gradient, hills, glass search */}
-        <HeroBand
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          onSearchSubmit={handleSearch}
-        />
+        {/* Simple hero banner */}
+        <div className="bg-gradient-to-r from-canopy to-secondary/20 rounded-2xl border border-border p-6 sm:p-8">
+          <div className="max-w-2xl space-y-4">
+            <h1 className="font-display text-3xl sm:text-4xl font-black text-foreground">
+              CampusFlow
+            </h1>
+            <p className="text-base sm:text-lg text-muted-foreground">
+              Your campus super-app for Haramaya University
+            </p>
+            <form onSubmit={handleSearch} className="flex gap-2 sm:max-w-md">
+              <Input
+                type="text"
+                value={searchQuery}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+                placeholder="Search cafeterias, shuttles..."
+                className="flex-1"
+              />
+              <Button type="submit">Search</Button>
+            </form>
+          </div>
+        </div>
 
         <HappeningNowStrip announcements={announcements} trips={trips} />
 
