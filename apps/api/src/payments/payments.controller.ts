@@ -20,9 +20,9 @@ export class PaymentsController {
   @Post('verify/:reference')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Verify or simulate payment completion (Telebirr/CBE)' })
-  verifyPayment(@Param('reference') reference: string) {
-    return this.paymentsService.verifyPayment(reference);
+  @ApiOperation({ summary: 'Query payment status (verification requires webhook)' })
+  verifyPayment(@Request() req: any, @Param('reference') reference: string) {
+    return this.paymentsService.verifyPayment(reference, req.user.id);
   }
 
   @Post('webhook')

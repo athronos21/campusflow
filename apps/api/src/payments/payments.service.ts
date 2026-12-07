@@ -110,7 +110,7 @@ export class PaymentsService {
     };
   }
 
-  async verifyPayment(reference: string) {
+  async verifyPayment(reference: string, requestingUserId?: string) {
     const payment = await this.prisma.payment.findFirst({
       where: { providerReference: reference },
       include: {
@@ -123,6 +123,15 @@ export class PaymentsService {
       throw new NotFoundException(`Payment reference ${reference} not found`);
     }
 
+    // Ownership check: only payment owner or admin can verify
+    if (requestingUserId) {
+      const userId = payment.order?.customerId || payment.reservation?.passengerId;
+      if (userId !== requestingUserId) {
+        // TODO: Add admin role check once roles are properly enforced
+        throw new UnauthorizedException('Not authorized to verify this payment');
+      }
+    }
+
     if (payment.status === 'paid') {
       return {
         success: true,
@@ -131,70 +140,21 @@ export class PaymentsService {
       };
     }
 
-    // In sandbox / pilot demo mode, confirm the payment
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const updatedPayment = await tx.payment.update({
-        where: { id: payment.id },
-        data: { status: 'paid' },
-      });
-
-      if (payment.orderId) {
-        await tx.order.update({
-          where: { id: payment.orderId },
-          data: { paymentStatus: 'paid' },
-        });
-
-        // Notify customer
-        if (payment.order?.customerId) {
-          await tx.notification.create({
-            data: {
-              userId: payment.order.customerId,
-              type: 'payment_success',
-              title: 'Payment Successful',
-              body: `Your payment of ${(Number(payment.amountMinor) / 100).toFixed(2)} ETB via ${payment.provider.toUpperCase()} has been verified!`,
-            },
-          });
-        }
-      }
-
-      if (payment.reservationId) {
-        await tx.ticketReservation.update({
-          where: { id: payment.reservationId },
-          data: {
-            paymentStatus: 'paid',
-            status: 'confirmed',
-          },
-        });
-
-        if (payment.reservation?.passengerId) {
-          await tx.notification.create({
-            data: {
-              userId: payment.reservation.passengerId,
-              type: 'ticket_confirmed',
-              title: 'Transport Ticket Confirmed',
-              body: `Your bus seat has been confirmed! QR Code: ${payment.reservation.qrCode}`,
-            },
-          });
-        }
-      }
-
-      return updatedPayment;
-    });
-
-    return {
-      success: true,
-      message: 'Payment verified and transaction updated successfully',
-      payment: {
-        ...updated,
-        amountMinor: updated.amountMinor.toString(),
-      },
-    };
+    // SECURITY: verifyPayment should NOT mark payment as paid without provider confirmation
+    // This endpoint is now read-only for querying status only
+    // Payment verification must come via verified webhook
+    throw new BadRequestException('Payment verification requires provider confirmation via webhook');
   }
 
   async handleWebhook(dto: PaymentWebhookDto) {
     const gatewayMode = process.env.PAYMENT_GATEWAY_MODE || 'simulation';
     const telebirrAppKey = process.env.TELEBIRR_APP_KEY || 'hu_telebirr_dev_secret_key_2026';
     const cbeSecret = process.env.CBE_BIRR_API_KEY || 'hu_cbe_dev_secret_key_2026';
+
+    // SECURITY: Signature verification is MANDATORY in production
+    if (!dto.signature && gatewayMode === 'live') {
+      throw new UnauthorizedException('Webhook signature is required in production mode');
+    }
 
     if (dto.signature) {
       if (dto.provider === 'telebirr') {
@@ -232,8 +192,74 @@ export class PaymentsService {
       throw new NotFoundException('Payment transaction not found for webhook');
     }
 
+    // Idempotency: if payment already succeeded, return existing payment
+    if (payment.status === 'paid' && dto.status === 'succeeded') {
+      return {
+        success: true,
+        message: 'Payment already processed',
+        payment: { ...payment, amountMinor: payment.amountMinor.toString() },
+      };
+    }
+
     if (dto.status === 'succeeded') {
-      return this.verifyPayment(dto.providerReference);
+      // Process successful payment with provider confirmation
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const updatedPayment = await tx.payment.update({
+          where: { id: payment.id },
+          data: { status: 'paid' },
+        });
+
+        if (payment.orderId) {
+          await tx.order.update({
+            where: { id: payment.orderId },
+            data: { paymentStatus: 'paid' },
+          });
+
+          // Notify customer
+          if (payment.order?.customerId) {
+            await tx.notification.create({
+              data: {
+                userId: payment.order.customerId,
+                type: 'payment_success',
+                title: 'Payment Successful',
+                body: `Your payment of ${(Number(payment.amountMinor) / 100).toFixed(2)} ETB via ${payment.provider.toUpperCase()} has been verified!`,
+              },
+            });
+          }
+        }
+
+        if (payment.reservationId) {
+          await tx.ticketReservation.update({
+            where: { id: payment.reservationId },
+            data: {
+              paymentStatus: 'paid',
+              status: 'confirmed',
+            },
+          });
+
+          if (payment.reservation?.passengerId) {
+            await tx.notification.create({
+              data: {
+                userId: payment.reservation.passengerId,
+                type: 'ticket_confirmed',
+                title: 'Transport Ticket Confirmed',
+                body: `Your bus seat has been confirmed! QR Code: ${payment.reservation.qrCode}`,
+              },
+            });
+          }
+        }
+
+        return updatedPayment;
+      });
+
+      return {
+        success: true,
+        message: 'Payment verified and transaction updated successfully',
+        payment: {
+          ...updated,
+          amountMinor: updated.amountMinor.toString(),
+        },
+      };
     } else {
       const paymentStatus = dto.status === 'failed' ? 'failed' : 'refunded';
       await this.prisma.payment.update({
