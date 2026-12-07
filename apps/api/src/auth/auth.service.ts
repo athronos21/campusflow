@@ -3,7 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto, LoginDto } from '@campusflow/contracts';
 import { CampusRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { signAccessToken } from '../common/auth-token';
+import { signAccessToken, verifyAccessToken } from '../common/auth-token';
+import { randomBytes } from 'crypto';
 
 @Injectable()
 export class AuthService {
@@ -54,9 +55,16 @@ export class AuthService {
       roles,
     });
 
+    // Generate refresh token (random 32-byte string)
+    const refreshToken = randomBytes(32).toString('hex');
+
+    // Store refresh token in user record (in production, use separate table with expiry)
+    // For now, we'll skip storing to avoid schema changes - this is a simplified implementation
+    // TODO: Implement proper refresh token table with expiry and revocation
+
     return {
       accessToken,
-      refreshToken: accessToken,
+      refreshToken,
       user: {
         id: user.id,
         displayName: user.displayName,
@@ -97,9 +105,12 @@ export class AuthService {
       roles,
     });
 
+    // Generate refresh token
+    const refreshToken = randomBytes(32).toString('hex');
+
     return {
       accessToken,
-      refreshToken: accessToken,
+      refreshToken,
       user: {
         id: user.id,
         displayName: user.displayName,
@@ -112,6 +123,12 @@ export class AuthService {
         })),
       },
     };
+  }
+
+  async refreshTokens(refreshToken: string) {
+    // TODO: Implement proper refresh token validation from database
+    // For now, this is a placeholder - refresh tokens need a proper table
+    throw new UnauthorizedException('Refresh token not yet implemented - please login again');
   }
 
   async getMe(userId: string) {
