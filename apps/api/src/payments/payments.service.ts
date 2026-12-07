@@ -278,7 +278,20 @@ export class PaymentsService {
     }
   }
 
-  async getPaymentByOrder(orderId: string) {
+  async getPaymentByOrder(orderId: string, requestingUserId: string, userRoles: string[] = []) {
+    // SECURITY: Verify user owns the order or is admin
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+    });
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+    const isOwner = order.customerId === requestingUserId;
+    const isAdmin = userRoles.includes('campus_admin');
+    if (!isOwner && !isAdmin) {
+      throw new BadRequestException('Not authorized to view payments for this order');
+    }
+
     const payments = await this.prisma.payment.findMany({
       where: { orderId },
       orderBy: { createdAt: 'desc' },
@@ -289,7 +302,20 @@ export class PaymentsService {
     }));
   }
 
-  async getPaymentByReservation(reservationId: string) {
+  async getPaymentByReservation(reservationId: string, requestingUserId: string, userRoles: string[] = []) {
+    // SECURITY: Verify user owns the reservation or is admin
+    const reservation = await this.prisma.ticketReservation.findUnique({
+      where: { id: reservationId },
+    });
+    if (!reservation) {
+      throw new NotFoundException('Reservation not found');
+    }
+    const isOwner = reservation.passengerId === requestingUserId;
+    const isAdmin = userRoles.includes('campus_admin');
+    if (!isOwner && !isAdmin) {
+      throw new BadRequestException('Not authorized to view payments for this reservation');
+    }
+
     const payments = await this.prisma.payment.findMany({
       where: { reservationId },
       orderBy: { createdAt: 'desc' },

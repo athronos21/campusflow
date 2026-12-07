@@ -35,15 +35,15 @@ export class PaymentsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get payments for an order' })
-  getPaymentByOrder(@Param('orderId') orderId: string) {
-    return this.paymentsService.getPaymentByOrder(orderId);
+  getPaymentByOrder(@Param('orderId') orderId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.paymentsService.getPaymentByOrder(orderId, user.id, user.roles);
   }
 
   @Get('reservation/:reservationId')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get payments for a transport ticket' })
-  getPaymentByReservation(@Param('reservationId') reservationId: string) {
-    return this.paymentsService.getPaymentByReservation(reservationId);
+  getPaymentByReservation(@Param('reservationId') reservationId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.paymentsService.getPaymentByReservation(reservationId, user.id, user.roles);
   }
 }

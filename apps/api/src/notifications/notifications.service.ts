@@ -13,7 +13,16 @@ export class NotificationsService {
     });
   }
 
-  async markAsRead(id: string) {
+  async markAsRead(id: string, requestingUserId: string) {
+    const notification = await this.prisma.notification.findUnique({
+      where: { id },
+    });
+    if (!notification) {
+      throw new Error('Notification not found');
+    }
+    if (notification.userId !== requestingUserId) {
+      throw new Error('Not authorized to mark this notification as read');
+    }
     return this.prisma.notification.update({
       where: { id },
       data: { readAt: new Date() },
