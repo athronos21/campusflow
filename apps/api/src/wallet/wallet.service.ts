@@ -203,10 +203,17 @@ export class WalletService {
     });
   }
 
-  async topup(userId: string, dto: TopupWalletDto) {
+  async topup(userId: string, dto: TopupWalletDto, userRoles: string[] = []) {
     const amountMinor = BigInt(dto.amountMinor.toString());
     if (amountMinor <= 0n) {
       throw new BadRequestException('Top-up amount must be greater than zero');
+    }
+
+    // SECURITY: Only admins can directly top-up wallets
+    // Regular users must use payment initialization and verified webhook
+    const isAdmin = userRoles.includes('campus_admin');
+    if (!isAdmin) {
+      throw new BadRequestException('Direct wallet top-up requires admin privileges. Use payment initialization instead.');
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -233,26 +240,63 @@ export class WalletService {
         });
       }
 
+      // SECURITY: Enforce treasury balance constraint
+      if (treasuryWallet.balanceMinor < amountMinor) {
+        throw new BadRequestException('Insufficient treasury balance for top-up');
+      }
+
       const newStudentBalance = wallet.balanceMinor + amountMinor;
       const newTreasuryBalance = treasuryWallet.balanceMinor - amountMinor;
 
-      // Update student wallet
-      await tx.wallet.update({
-        where: { id: wallet.id },
+      // Update student wallet with optimistic lock
+      const updatedStudent = await tx.wallet.updateMany({
+        where: {
+          id: wallet.id,
+          version: wallet.version,
+        },
         data: {
           balanceMinor: newStudentBalance,
           version: { increment: 1 },
         },
       });
+      if (updatedStudent.count === 0) {
+        throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+      }
 
-      // Update treasury clearing wallet
-      await tx.wallet.update({
-        where: { id: treasuryWallet.id },
+      // Update treasury clearing wallet with optimistic lock
+      const updatedTreasury = await tx.wallet.updateMany({
+        where: {
+          id: treasuryWallet.id,
+          version: treasuryWallet.version,
+          balanceMinor: { gte: amountMinor },
+        },
         data: {
           balanceMinor: newTreasuryBalance,
           version: { increment: 1 },
         },
       });
+      if (updatedTreasury.count === 0) {
+        throw new BadRequestException('Concurrent treasury transaction conflict. Please retry.');
+      }
+
+      // Idempotency: check for existing transaction with same idempotency key
+      if (dto.idempotencyKey) {
+        const existing = await tx.walletTransaction.findFirst({
+          where: { idempotencyKey: dto.idempotencyKey },
+        });
+        if (existing) {
+          return {
+            success: true,
+            referenceNumber: existing.referenceNumber,
+            provider: dto.provider,
+            amountMinor: amountMinor.toString(),
+            balanceMinor: newStudentBalance.toString(),
+            currency: wallet.currency,
+            completedAt: existing.completedAt?.toISOString(),
+            idempotent: true,
+          };
+        }
+      }
 
       // Create double-entry transaction
       const category =
@@ -267,12 +311,13 @@ export class WalletService {
         data: {
           campusId: wallet.campusId,
           referenceNumber,
+          idempotencyKey: dto.idempotencyKey || null,
           category,
           state: 'succeeded',
           amountMinor,
           feeMinor: BigInt(0),
           currency: wallet.currency,
-          description: `${dto.provider.toUpperCase()} Mobile Top-up`,
+          description: `Admin top-up: ${dto.provider.toUpperCase()}`,
           completedAt: new Date(),
           entries: {
             create: [

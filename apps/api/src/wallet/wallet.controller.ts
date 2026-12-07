@@ -32,11 +32,11 @@ export class WalletController {
   @Post('topup')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({ summary: 'Deposit funds into wallet via Telebirr, CBE Birr, or Chapa' })
+  @ApiOperation({ summary: 'Admin-only: Deposit funds into wallet (students use payment initialization)' })
   async topup(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: TopupWalletDto,
   ) {
-    return this.walletService.topup(user.id, dto);
+    return this.walletService.topup(user.id, dto, user.roles);
   }
 }
