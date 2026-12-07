@@ -4,18 +4,21 @@ services:
     container_name: campusflow-postgres-prod
     restart: always
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-campusflow}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-campusflow_secure_prod_pwd}
-      POSTGRES_DB: ${POSTGRES_DB:-campusflow_db}
-    ports:
-      - '5432:5432'
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # SECURITY: Remove public port mapping - database should only be accessible internally
+    # ports:
+    #   - '5432:5432'
     volumes:
       - postgres_prod_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U campusflow -d campusflow_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - campusflow_internal
 
   api:
     build:
@@ -29,16 +32,19 @@ services:
     environment:
       PORT: 4000
       NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER:-campusflow}:${POSTGRES_PASSWORD:-campusflow_secure_prod_pwd}@postgres:5432/${POSTGRES_DB:-campusflow_db}?schema=public
-      JWT_SECRET: ${JWT_SECRET:-campusflow_prod_super_secret_min32chars}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-campusflow_betterauth_secret_min32chars}
-      TELEBIRR_APP_KEY: ${TELEBIRR_APP_KEY:-mock_telebirr_app_key_haramaya_prod}
-      TELEBIRR_PUBLIC_KEY: ${TELEBIRR_PUBLIC_KEY:-mock_telebirr_public_key_haramaya_prod}
-      TELEBIRR_SHORT_CODE: ${TELEBIRR_SHORT_CODE:-100200}
-      CBE_BIRR_MERCHANT_CODE: ${CBE_BIRR_MERCHANT_CODE:-CBE-HU-001}
-      CBE_BIRR_API_KEY: ${CBE_BIRR_API_KEY:-mock_cbe_api_key_haramaya_prod}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      TELEBIRR_APP_KEY: ${TELEBIRR_APP_KEY}
+      TELEBIRR_PUBLIC_KEY: ${TELEBIRR_PUBLIC_KEY}
+      TELEBIRR_SHORT_CODE: ${TELEBIRR_SHORT_CODE}
+      CBE_BIRR_MERCHANT_CODE: ${CBE_BIRR_MERCHANT_CODE}
+      CBE_BIRR_API_KEY: ${CBE_BIRR_API_KEY}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
     ports:
       - '4000:4000'
+    networks:
+      - campusflow_internal
 
   web:
     build:
@@ -54,12 +60,18 @@ services:
     environment:
       PORT: 3000
       NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER:-campusflow}:${POSTGRES_PASSWORD:-campusflow_secure_prod_pwd}@postgres:5432/${POSTGRES_DB:-campusflow_db}?schema=public
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-campusflow_betterauth_secret_min32chars}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL}
     ports:
       - '3000:3000'
+    networks:
+      - campusflow_internal
 
 volumes:
   postgres_prod_data:
+
+networks:
+  campusflow_internal:
+    driver: bridge
