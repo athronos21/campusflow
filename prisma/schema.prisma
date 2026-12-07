@@ -587,7 +587,7 @@ model TicketReservation {
   passenger User      @relation("PassengerUser", fields: [passengerId], references: [id], onDelete: Restrict)
   payments  Payment[]
 
-  @@unique([tripId, seatNumber])
+  @@unique([tripId, seatNumber, status])
   @@index([passengerId, createdAt(sort: Desc)], name: "idx_reservations_passenger")
   @@map("ticket_reservations")
 }
