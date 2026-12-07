@@ -50,13 +50,23 @@ export class BookingsService {
     });
   }
 
-  async updateBookingStatus(bookingId: string, status: BookingStatus) {
+  async updateBookingStatus(bookingId: string, status: BookingStatus, requestingUserId: string, userRoles: string[] = []) {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
+      include: { business: { include: { staff: true } } },
     });
 
     if (!booking) {
       throw new NotFoundException(`Booking #${bookingId} not found`);
+    }
+
+    // SECURITY: Verify user owns the business or is staff
+    const isOwner = booking.business.ownerId === requestingUserId;
+    const isStaff = booking.business.staff.some((s) => s.userId === requestingUserId);
+    const isAdmin = userRoles.includes('campus_admin');
+
+    if (!isOwner && !isStaff && !isAdmin) {
+      throw new ForbiddenException('Not authorized to update this booking');
     }
 
     return this.prisma.booking.update({

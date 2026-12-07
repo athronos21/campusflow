@@ -42,7 +42,8 @@ export class BookingsController {
   async updateStatus(
     @Param('id') id: string,
     @Body() dto: UpdateBookingStatusDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.bookingsService.updateBookingStatus(id, dto.status as BookingStatus);
+    return this.bookingsService.updateBookingStatus(id, dto.status as BookingStatus, user.id, user.roles);
   }
 }
