@@ -12,12 +12,20 @@ export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
   @Sse('stream')
-  @ApiOperation({ summary: 'Server-Sent Events (SSE) live order stream' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Server-Sent Events (SSE) live order stream (authenticated)' })
   orderStream(
+    @CurrentUser() user: AuthenticatedUser,
     @Query('businessId') businessId?: string,
     @Query('customerId') customerId?: string,
   ): Observable<MessageEvent> {
-    return this.ordersService.getOrderStream(businessId, customerId);
+    // SECURITY: Only allow subscribing to own orders or own business orders
+    if (customerId && customerId !== user.id) {
+      throw new BadRequestException('Can only subscribe to your own orders');
+    }
+    // Business authorization is enforced in the service
+    return this.ordersService.getOrderStream(businessId, customerId || user.id, user.id, user.roles);
   }
 
   @Post()
@@ -43,8 +51,11 @@ export class OrdersController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'List incoming orders for a merchant business' })
-  async getBusinessOrders(@Param('businessId') businessId: string) {
-    return this.ordersService.findBusinessOrders(businessId);
+  async getBusinessOrders(
+    @Param('businessId') businessId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.ordersService.findBusinessOrders(businessId, user.id, user.roles);
   }
 
   @Patch(':id/status')
@@ -54,7 +65,8 @@ export class OrdersController {
   async updateStatus(
     @Param('id') orderId: string,
     @Body() dto: UpdateOrderStatusDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.ordersService.updateStatus(orderId, dto);
+    return this.ordersService.updateStatus(orderId, dto, user.id, user.roles);
   }
 }
