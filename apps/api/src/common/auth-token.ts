@@ -8,7 +8,7 @@ export interface AccessTokenClaims {
   exp: number;
 }
 
-const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
+const TOKEN_TTL_SECONDS = parseInt(process.env.JWT_EXPIRATION || '900', 10); // Default 15 minutes
 
 function getJwtSecret(): string {
   return (

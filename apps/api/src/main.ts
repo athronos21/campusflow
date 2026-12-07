@@ -27,6 +27,22 @@ import { join } from 'path';
 import * as express from 'express';
 
 async function bootstrap() {
+  // Security validation: fail startup if critical secrets are missing or using defaults
+  const jwtSecret = process.env.JWT_SECRET;
+  if (!jwtSecret || jwtSecret === 'campusflow-dev-jwt-secret' || jwtSecret === 'campusflow_prod_super_secret_min32chars') {
+    throw new Error('JWT_SECRET must be set to a secure value (not default). Set it in .env or environment variables.');
+  }
+
+  const dbUrl = process.env.DATABASE_URL;
+  if (!dbUrl || dbUrl.includes('campusflow_secure_prod_pwd') || dbUrl.includes('postgres')) {
+    throw new Error('DATABASE_URL must be set to a secure value (not default). Set it in .env or environment variables.');
+  }
+
+  const jwtExpiration = process.env.JWT_EXPIRATION;
+  if (!jwtExpiration) {
+    console.warn('[WARN] JWT_EXPIRATION not set, using default 15 minutes');
+  }
+
   const app = await NestFactory.create(AppModule);
 
   // Enable graceful shutdown hooks for socket and connection release
@@ -38,9 +54,10 @@ async function bootstrap() {
   // Global prefix
   app.setGlobalPrefix('api/v1');
 
-  // Enable CORS
+  // Enable CORS with explicit origins (no wildcard with credentials)
+  const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:3000'];
   app.enableCors({
-    origin: '*',
+    origin: allowedOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });
