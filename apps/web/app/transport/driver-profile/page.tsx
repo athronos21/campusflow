@@ -129,7 +129,6 @@ export default function DriverProfilePage() {
       <PageHeader
         title="Driver Profile"
         description="Manage your driver account and vehicle information"
-        backLink="/transport"
       />
 
       <div className="max-w-2xl mx-auto space-y-6">
