@@ -50,7 +50,6 @@ export default function DriverProfilePage() {
         toast({
           title: 'Failed to load profile',
           description: error.message,
-          variant: 'destructive',
         });
       }
     } finally {
