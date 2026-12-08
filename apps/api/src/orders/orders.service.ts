@@ -67,10 +67,16 @@ export class OrdersService {
       throw new BadRequestException('One or more selected products are unavailable or invalid');
     }
 
-    // 2. Compute totals on the server in minor units (integer)
+    // 2. Validate stock and compute totals
     let subtotalMinor = BigInt(0);
     const orderItemsData = dto.items.map((item) => {
       const product = products.find((p) => p.id === item.productId)!;
+      
+      // Stock validation
+      if (product.stockQuantity !== null && product.stockQuantity < item.quantity) {
+        throw new BadRequestException(`Insufficient stock for ${product.name}. Available: ${product.stockQuantity}, Requested: ${item.quantity}`);
+      }
+      
       const itemTotal = product.priceMinor * BigInt(item.quantity);
       subtotalMinor += itemTotal;
 
@@ -85,25 +91,40 @@ export class OrdersService {
     const feeMinor = BigInt(0); // 0 fee for pilot MVP
     const totalMinor = subtotalMinor + feeMinor;
 
-    // 3. Create order transactionally
-    const order = await this.prisma.order.create({
-      data: {
-        campusId: dto.campusId,
-        customerId,
-        businessId: dto.businessId,
-        status: OrderStatus.pending,
-        subtotalMinor,
-        feeMinor,
-        totalMinor,
-        currency: 'ETB',
-        items: {
-          create: orderItemsData,
+    // 3. Create order transactionally with stock deduction
+    const order = await this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.create({
+        data: {
+          campusId: dto.campusId,
+          customerId,
+          businessId: dto.businessId,
+          status: OrderStatus.pending,
+          subtotalMinor,
+          feeMinor,
+          totalMinor,
+          currency: 'ETB',
+          items: {
+            create: orderItemsData,
+          },
         },
-      },
-      include: {
-        items: true,
-        business: { select: { id: true, name: true } },
-      },
+        include: {
+          items: true,
+          business: { select: { id: true, name: true } },
+        },
+      });
+
+      // Decrement stock for each item
+      for (const item of orderItemsData) {
+        await tx.product.update({
+          where: { id: item.productId },
+          data: {
+            stockQuantity: { decrement: item.quantity },
+            version: { increment: 1 },
+          },
+        });
+      }
+
+      return order;
     });
 
     const formattedOrder = formatOrder(order);
@@ -164,7 +185,10 @@ export class OrdersService {
   async updateStatus(orderId: string, dto: UpdateOrderStatusDto, requestingUserId: string, userRoles: string[] = []) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { business: { include: { staff: true } } },
+      include: { 
+        business: { include: { staff: true } },
+        items: true,
+      },
     });
 
     if (!order) {
@@ -178,6 +202,21 @@ export class OrdersService {
 
     if (!isOwner && !isStaff && !isAdmin) {
       throw new BadRequestException('Not authorized to update this order');
+    }
+
+    // If order is being cancelled, restore stock
+    if (dto.status === OrderStatus.cancelled && order.status !== OrderStatus.cancelled) {
+      await this.prisma.$transaction(async (tx) => {
+        for (const item of order.items) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: {
+              stockQuantity: { increment: item.quantity },
+              version: { increment: 1 },
+            },
+          });
+        }
+      });
     }
 
     const updatedOrder = await this.prisma.order.update({
