@@ -101,10 +101,11 @@ export class BookingsService {
 
     // Validate status transitions
     const validTransitions: Record<BookingStatus, BookingStatus[]> = {
-      requested: ['confirmed', 'cancelled'],
+      requested: ['confirmed', 'cancelled', 'rejected'],
       confirmed: ['completed', 'cancelled'],
       cancelled: [],
       completed: [],
+      rejected: [],
     };
 
     const allowedStatuses = validTransitions[booking.status];

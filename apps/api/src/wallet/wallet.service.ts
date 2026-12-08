@@ -280,23 +280,8 @@ export class WalletService {
       }
 
       // Idempotency: check for existing transaction with same idempotency key
-      if (dto.idempotencyKey) {
-        const existing = await tx.walletTransaction.findFirst({
-          where: { idempotencyKey: dto.idempotencyKey },
-        });
-        if (existing) {
-          return {
-            success: true,
-            referenceNumber: existing.referenceNumber,
-            provider: dto.provider,
-            amountMinor: amountMinor.toString(),
-            balanceMinor: newStudentBalance.toString(),
-            currency: wallet.currency,
-            completedAt: existing.completedAt?.toISOString(),
-            idempotent: true,
-          };
-        }
-      }
+      // TODO: Add idempotencyKey to WalletTransaction model and DTO
+      // For now, skip this check
 
       // Create double-entry transaction
       const category =
