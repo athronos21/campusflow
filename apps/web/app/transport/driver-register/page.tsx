@@ -12,7 +12,7 @@ import { LoadingState } from '@/components/ui/state-views';
 import { useToast } from '@/components/ui/toast';
 import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
-import { Car, Upload, CheckCircle } from 'lucide-react';
+import { Car, CheckCircle } from 'lucide-react';
 
 const VEHICLE_TYPES = [
   { value: 'sedan', label: 'Sedan', icon: '🚗' },
