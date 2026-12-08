@@ -92,7 +92,6 @@ export default function DriverRegisterPage() {
       <PageHeader
         title="Register as Driver"
         description="Join CampusFlow as a ride-sharing driver"
-        backLink="/transport"
       />
 
       <div className="max-w-2xl mx-auto space-y-6">
