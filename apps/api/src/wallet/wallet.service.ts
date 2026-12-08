@@ -296,7 +296,6 @@ export class WalletService {
         data: {
           campusId: wallet.campusId,
           referenceNumber,
-          idempotencyKey: dto.idempotencyKey || null,
           category,
           state: 'succeeded',
           amountMinor,
