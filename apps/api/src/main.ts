@@ -26,6 +26,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { join } from 'path';
 import * as express from 'express';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { AppLogger } from './common/logger/logger.service';
 
 async function bootstrap() {
   // Security validation: fail startup if critical secrets are missing or using defaults
@@ -44,7 +45,9 @@ async function bootstrap() {
     console.warn('[WARN] JWT_EXPIRATION not set, using default 15 minutes');
   }
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    logger: new AppLogger(),
+  });
 
   // Enable graceful shutdown hooks for socket and connection release
   app.enableShutdownHooks();
