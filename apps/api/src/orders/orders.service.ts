@@ -4,6 +4,7 @@ import { CreateOrderDto, UpdateOrderStatusDto } from '@campusflow/contracts';
 import { OrderStatus } from '@prisma/client';
 import { Subject, Observable } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
+import { serializeBigInt } from '../common/utils/bigint';
 
 export interface OrderEvent {
   type: 'order_created' | 'order_updated';
@@ -11,20 +12,14 @@ export interface OrderEvent {
 }
 
 function formatOrder<T extends { subtotalMinor: bigint; feeMinor: bigint; totalMinor: bigint; items?: Array<any> }>(order: T) {
-  return {
+  return serializeBigInt({
     ...order,
-    subtotalMinor: Number(order.subtotalMinor),
-    feeMinor: Number(order.feeMinor),
-    totalMinor: Number(order.totalMinor),
     ...(order.items
       ? {
-          items: order.items.map((i) => ({
-            ...i,
-            unitPriceMinor: Number(i.unitPriceMinor),
-          })),
+          items: order.items.map((i) => serializeBigInt(i)),
         }
       : {}),
-  };
+  });
 }
 
 @Injectable()
