@@ -68,8 +68,6 @@ export class TransportController {
   }
 
   @Get('drivers/trips')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
   @ApiOperation({ summary: 'Search driver trips (ride-sharing)' })
   searchDriverTrips(@Query() query: SearchTripsQueryDto) {
     return this.transportService.searchDriverTrips(query);
