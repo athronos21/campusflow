@@ -1,9 +1,13 @@
-import { PrismaClient, CampusRole, BusinessStatus, BusinessType } from '@prisma/client';
+import { PrismaService } from '@prisma/client';
 
-const prisma = new PrismaClient();
+const prisma = new PrismaService();
 
 async function main() {
-  console.log('Seeding CampusFlow database for Haramaya University pilot...');
+  // Skip seed in production
+  if (process.env.NODE_ENV === 'production') {
+    console.log('Skipping seed in production environment');
+    return;
+  }
 
   // 1. Create Pilot Campus
   const haramaya = await prisma.campus.upsert({
@@ -594,6 +598,63 @@ async function main() {
 
   // 7. Create Driver Profiles (Service 04 Extension)
   console.log('Seeding driver profiles...');
+
+  // Create additional driver users
+  const driverUser2 = await prisma.user.upsert({
+    where: { email: 'driver2@campusflow.et' },
+    update: { passwordHash: defaultPasswordHash },
+    create: {
+      email: 'driver2@campusflow.et',
+      phone: '+251944556677',
+      displayName: 'Kaleb Abraham',
+      status: 'active',
+      passwordHash: defaultPasswordHash,
+      memberships: {
+        create: {
+          campusId: haramaya.id,
+          role: CampusRole.driver,
+        },
+      },
+    },
+  });
+
+  const driverUser3 = await prisma.user.upsert({
+    where: { email: 'driver3@campusflow.et' },
+    update: { passwordHash: defaultPasswordHash },
+    create: {
+      email: 'driver3@campusflow.et',
+      phone: '+251955667788',
+      displayName: 'Hanna Mekonnen',
+      status: 'active',
+      passwordHash: defaultPasswordHash,
+      memberships: {
+        create: {
+          campusId: haramaya.id,
+          role: CampusRole.driver,
+        },
+      },
+    },
+  });
+
+  const driverUser4 = await prisma.user.upsert({
+    where: { email: 'driver4@campusflow.et' },
+    update: { passwordHash: defaultPasswordHash },
+    create: {
+      email: 'driver4@campusflow.et',
+      phone: '+251966778899',
+      displayName: 'Dawit Bekele',
+      status: 'active',
+      passwordHash: defaultPasswordHash,
+      memberships: {
+        create: {
+          campusId: haramaya.id,
+          role: CampusRole.driver,
+        },
+      },
+    },
+  });
+
+  // Create driver profiles with different vehicle types
   const existingDriverCount = await prisma.driver.count({
     where: { userId: driverUser.id },
   });
@@ -614,53 +675,266 @@ async function main() {
         verifiedAt: new Date(),
       },
     });
-    console.log('Driver profile created for Mulualem Tesfaye');
+    console.log('Driver profile created for Mulualem Tesfaye (sedan)');
+  }
+
+  const existingDriverCount2 = await prisma.driver.count({
+    where: { userId: driverUser2.id },
+  });
+
+  if (existingDriverCount2 === 0) {
+    await prisma.driver.create({
+      data: {
+        userId: driverUser2.id,
+        vehicleType: 'suv',
+        vehiclePlate: 'AA-1234-AB',
+        vehicleColor: 'Black',
+        licenseNumber: 'DL-1234567',
+        licenseExpiry: new Date('2029-06-30'),
+        status: 'verified',
+        isVerified: true,
+        rating: 4.6,
+        totalTrips: 89,
+        verifiedAt: new Date(),
+      },
+    });
+    console.log('Driver profile created for Kaleb Abraham (suv)');
+  }
+
+  const existingDriverCount3 = await prisma.driver.count({
+    where: { userId: driverUser3.id },
+  });
+
+  if (existingDriverCount3 === 0) {
+    await prisma.driver.create({
+      data: {
+        userId: driverUser3.id,
+        vehicleType: 'minivan',
+        vehiclePlate: 'AA-9876-EF',
+        vehicleColor: 'Silver',
+        licenseNumber: 'DL-7654321',
+        licenseExpiry: new Date('2028-03-15'),
+        status: 'verified',
+        isVerified: true,
+        rating: 4.9,
+        totalTrips: 234,
+        verifiedAt: new Date(),
+      },
+    });
+    console.log('Driver profile created for Hanna Mekonnen (minivan)');
+  }
+
+  const existingDriverCount4 = await prisma.driver.count({
+    where: { userId: driverUser4.id },
+  });
+
+  if (existingDriverCount4 === 0) {
+    await prisma.driver.create({
+      data: {
+        userId: driverUser4.id,
+        vehicleType: 'taxi',
+        vehiclePlate: 'AA-3456-GH',
+        vehicleColor: 'Yellow',
+        licenseNumber: 'DL-5432109',
+        licenseExpiry: new Date('2027-09-20'),
+        status: 'verified',
+        isVerified: true,
+        rating: 4.5,
+        totalTrips: 67,
+        verifiedAt: new Date(),
+      },
+    });
+    console.log('Driver profile created for Dawit Bekele (taxi)');
   }
 
   // 8. Create Driver Trips (Ride-sharing)
   console.log('Seeding driver trips...');
-  const driver = await prisma.driver.findUnique({
+  const driver1 = await prisma.driver.findUnique({
     where: { userId: driverUser.id },
   });
+  const driver2 = await prisma.driver.findUnique({
+    where: { userId: driverUser2.id },
+  });
+  const driver3 = await prisma.driver.findUnique({
+    where: { userId: driverUser3.id },
+  });
+  const driver4 = await prisma.driver.findUnique({
+    where: { userId: driverUser4.id },
+  });
 
-  if (driver) {
-    const existingDriverTripsCount = await prisma.driverTrip.count({
-      where: { driverId: driver.id },
+  // Delete old driver trips to ensure fresh data
+  const allDriverIds = [driver1?.id, driver2?.id, driver3?.id, driver4?.id].filter(Boolean);
+  if (allDriverIds.length > 0) {
+    await prisma.driverTrip.deleteMany({
+      where: { driverId: { in: allDriverIds as string[] } },
     });
+  }
 
-    if (existingDriverTripsCount === 0) {
-      const now = new Date();
-      const driverTripTime1 = new Date(now.getTime() + 1 * 60 * 60 * 1000); // in 1 hour
-      const driverTripTime2 = new Date(now.getTime() + 3 * 60 * 60 * 1000); // in 3 hours
+  if (driver1 && driver2 && driver3 && driver4) {
+    const now = new Date();
+    const driverTripTime1 = new Date(now.getTime() + 1 * 60 * 60 * 1000); // in 1 hour
+    const driverTripTime2 = new Date(now.getTime() + 2 * 60 * 60 * 1000); // in 2 hours
+    const driverTripTime3 = new Date(now.getTime() + 3 * 60 * 60 * 1000); // in 3 hours
+    const driverTripTime4 = new Date(now.getTime() + 4 * 60 * 60 * 1000); // in 4 hours
+    const driverTripTime5 = new Date(now.getTime() + 5 * 60 * 60 * 1000); // in 5 hours
+    const driverTripTime6 = new Date(now.getTime() + 6 * 60 * 60 * 1000); // in 6 hours
 
-      await prisma.driverTrip.createMany({
-        data: [
-          {
-            driverId: driver.id,
-            routeId: routeDireDawa.id,
-            origin: 'Haramaya Main Campus',
-            destination: 'Dire Dawa',
-            departureTime: driverTripTime1,
-            arrivalTime: new Date(driverTripTime1.getTime() + 45 * 60 * 1000),
-            availableSeats: 3,
-            priceMinor: BigInt(6000), // 60.00 ETB
-            status: 'scheduled',
-          },
-          {
-            driverId: driver.id,
-            routeId: routeHarar.id,
-            origin: 'Haramaya Main Campus',
-            destination: 'Harar',
-            departureTime: driverTripTime2,
-            arrivalTime: new Date(driverTripTime2.getTime() + 25 * 60 * 1000),
-            availableSeats: 2,
-            priceMinor: BigInt(4000), // 40.00 ETB
-            status: 'scheduled',
-          },
-        ],
-      });
-      console.log('Driver trips created for Mulualem Tesfaye');
-    }
+    await prisma.driverTrip.createMany({
+      data: [
+        // Driver 1 (Sedan) - Dire Dawa trips
+        {
+          driverId: driver1.id,
+          routeId: routeDireDawa.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Dire Dawa',
+          departureTime: driverTripTime1,
+          arrivalTime: new Date(driverTripTime1.getTime() + 45 * 60 * 1000),
+          availableSeats: 3,
+          priceMinor: BigInt(6000), // 60.00 ETB
+          status: 'scheduled',
+        },
+        {
+          driverId: driver1.id,
+          routeId: routeDireDawa.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Dire Dawa',
+          departureTime: driverTripTime4,
+          arrivalTime: new Date(driverTripTime4.getTime() + 45 * 60 * 1000),
+          availableSeats: 2,
+          priceMinor: BigInt(6000), // 60.00 ETB
+          status: 'scheduled',
+        },
+        // Driver 1 (Sedan) - Harar trip
+        {
+          driverId: driver1.id,
+          routeId: routeHarar.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Harar',
+          departureTime: driverTripTime2,
+          arrivalTime: new Date(driverTripTime2.getTime() + 25 * 60 * 1000),
+          availableSeats: 2,
+          priceMinor: BigInt(4000), // 40.00 ETB
+          status: 'scheduled',
+        },
+        // Driver 2 (SUV) - Dire Dawa trips
+        {
+          driverId: driver2.id,
+          routeId: routeDireDawa.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Dire Dawa',
+          departureTime: driverTripTime2,
+          arrivalTime: new Date(driverTripTime2.getTime() + 40 * 60 * 1000),
+          availableSeats: 4,
+          priceMinor: BigInt(7500), // 75.00 ETB
+          status: 'scheduled',
+        },
+        {
+          driverId: driver2.id,
+          routeId: routeDireDawa.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Dire Dawa',
+          departureTime: driverTripTime5,
+          arrivalTime: new Date(driverTripTime5.getTime() + 40 * 60 * 1000),
+          availableSeats: 3,
+          priceMinor: BigInt(7500), // 75.00 ETB
+          status: 'scheduled',
+        },
+        // Driver 2 (SUV) - Harar trip
+        {
+          driverId: driver2.id,
+          routeId: routeHarar.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Harar',
+          departureTime: driverTripTime3,
+          arrivalTime: new Date(driverTripTime3.getTime() + 22 * 60 * 1000),
+          availableSeats: 4,
+          priceMinor: BigInt(5500), // 55.00 ETB
+          status: 'scheduled',
+        },
+        // Driver 3 (Minivan) - Dire Dawa trips
+        {
+          driverId: driver3.id,
+          routeId: routeDireDawa.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Dire Dawa',
+          departureTime: driverTripTime3,
+          arrivalTime: new Date(driverTripTime3.getTime() + 42 * 60 * 1000),
+          availableSeats: 6,
+          priceMinor: BigInt(5000), // 50.00 ETB
+          status: 'scheduled',
+        },
+        {
+          driverId: driver3.id,
+          routeId: routeDireDawa.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Dire Dawa',
+          departureTime: driverTripTime6,
+          arrivalTime: new Date(driverTripTime6.getTime() + 42 * 60 * 1000),
+          availableSeats: 5,
+          priceMinor: BigInt(5000), // 50.00 ETB
+          status: 'scheduled',
+        },
+        // Driver 3 (Minivan) - Harar trips
+        {
+          driverId: driver3.id,
+          routeId: routeHarar.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Harar',
+          departureTime: driverTripTime1,
+          arrivalTime: new Date(driverTripTime1.getTime() + 28 * 60 * 1000),
+          availableSeats: 7,
+          priceMinor: BigInt(3500), // 35.00 ETB
+          status: 'scheduled',
+        },
+        {
+          driverId: driver3.id,
+          routeId: routeHarar.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Harar',
+          departureTime: driverTripTime4,
+          arrivalTime: new Date(driverTripTime4.getTime() + 28 * 60 * 1000),
+          availableSeats: 6,
+          priceMinor: BigInt(3500), // 35.00 ETB
+          status: 'scheduled',
+        },
+        // Driver 4 (Taxi) - Dire Dawa trips
+        {
+          driverId: driver4.id,
+          routeId: routeDireDawa.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Dire Dawa',
+          departureTime: driverTripTime1,
+          arrivalTime: new Date(driverTripTime1.getTime() + 50 * 60 * 1000),
+          availableSeats: 3,
+          priceMinor: BigInt(6500), // 65.00 ETB
+          status: 'scheduled',
+        },
+        {
+          driverId: driver4.id,
+          routeId: routeDireDawa.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Dire Dawa',
+          departureTime: driverTripTime5,
+          arrivalTime: new Date(driverTripTime5.getTime() + 50 * 60 * 1000),
+          availableSeats: 2,
+          priceMinor: BigInt(6500), // 65.00 ETB
+          status: 'scheduled',
+        },
+        // Driver 4 (Taxi) - Harar trip
+        {
+          driverId: driver4.id,
+          routeId: routeHarar.id,
+          origin: 'Haramaya Main Campus',
+          destination: 'Harar',
+          departureTime: driverTripTime3,
+          arrivalTime: new Date(driverTripTime3.getTime() + 30 * 60 * 1000),
+          availableSeats: 3,
+          priceMinor: BigInt(4500), // 45.00 ETB
+          status: 'scheduled',
+        },
+      ],
+    });
+    console.log('Driver trips created for all drivers (sedan, suv, minivan, taxi)');
   }
 
   // 9. Create Housing Listings (Service 05)
