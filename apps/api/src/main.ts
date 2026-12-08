@@ -25,6 +25,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { join } from 'path';
 import * as express from 'express';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 async function bootstrap() {
   // Security validation: fail startup if critical secrets are missing or using defaults
@@ -70,6 +71,9 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     }),
   );
+
+  // Global Exception Filter for standardized error responses
+  app.useGlobalFilters(new HttpExceptionFilter());
 
   // OpenAPI / Swagger Documentation
   const config = new DocumentBuilder()
