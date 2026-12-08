@@ -13,6 +13,25 @@ export class PaymentsService {
       throw new BadRequestException('Either orderId or reservationId must be provided');
     }
 
+    // Idempotency check
+    if (dto.idempotencyKey) {
+      const existing = await this.prisma.payment.findFirst({
+        where: { idempotencyKey: dto.idempotencyKey },
+      });
+      if (existing) {
+        return {
+          paymentId: existing.id,
+          provider: existing.provider,
+          providerReference: existing.providerReference,
+          amountMinor: existing.amountMinor.toString(),
+          amountInBirr: (Number(existing.amountMinor) / 100).toFixed(2),
+          currency: existing.currency,
+          status: existing.status,
+          idempotent: true,
+        };
+      }
+    }
+
     let amountMinor: bigint;
     let currency = 'ETB';
     let targetType: 'order' | 'reservation';
