@@ -43,8 +43,11 @@ export class OrdersController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'List customer orders with live status' })
-  async getMyOrders(@CurrentUser() user: AuthenticatedUser) {
-    return this.ordersService.findUserOrders(user.id);
+  async getMyOrders(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() pagination: any,
+  ) {
+    return this.ordersService.findUserOrders(user.id, pagination);
   }
 
   @Get('business/:businessId')
@@ -54,8 +57,9 @@ export class OrdersController {
   async getBusinessOrders(
     @Param('businessId') businessId: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Query() pagination: any,
   ) {
-    return this.ordersService.findBusinessOrders(businessId, user.id, user.roles);
+    return this.ordersService.findBusinessOrders(businessId, user.id, user.roles, pagination);
   }
 
   @Patch(':id/status')

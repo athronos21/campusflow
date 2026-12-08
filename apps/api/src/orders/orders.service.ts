@@ -5,6 +5,7 @@ import { OrderStatus } from '@prisma/client';
 import { Subject, Observable } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { serializeBigInt } from '../common/utils/bigint';
+import { PaginationDto, createPaginationResponse } from '../common/dto/pagination.dto';
 
 export interface OrderEvent {
   type: 'order_created' | 'order_updated';
@@ -133,20 +134,29 @@ export class OrdersService {
     return formattedOrder;
   }
 
-  async findUserOrders(customerId: string) {
-    const orders = await this.prisma.order.findMany({
-      where: { customerId },
-      include: {
-        items: true,
-        business: { select: { id: true, name: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+  async findUserOrders(customerId: string, pagination?: PaginationDto) {
+    const page = pagination?.page || 1;
+    const limit = pagination?.limit || 20;
+    const skip = (page - 1) * limit;
 
-    return orders.map(formatOrder);
+    const [orders, total] = await Promise.all([
+      this.prisma.order.findMany({
+        where: { customerId },
+        include: {
+          items: true,
+          business: { select: { id: true, name: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.order.count({ where: { customerId } }),
+    ]);
+
+    return createPaginationResponse(orders.map(formatOrder), total, page, limit);
   }
 
-  async findBusinessOrders(businessId: string, requestingUserId: string, userRoles: string[] = []) {
+  async findBusinessOrders(businessId: string, requestingUserId: string, userRoles: string[] = [], pagination?: PaginationDto) {
     // SECURITY: Verify user owns this business or is staff
     const business = await this.prisma.business.findUnique({
       where: { id: businessId },
@@ -165,16 +175,25 @@ export class OrdersService {
       throw new BadRequestException('Not authorized to view orders for this business');
     }
 
-    const orders = await this.prisma.order.findMany({
-      where: { businessId },
-      include: {
-        items: true,
-        customer: { select: { displayName: true, email: true, phone: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const page = pagination?.page || 1;
+    const limit = pagination?.limit || 20;
+    const skip = (page - 1) * limit;
 
-    return orders.map(formatOrder);
+    const [orders, total] = await Promise.all([
+      this.prisma.order.findMany({
+        where: { businessId },
+        include: {
+          items: true,
+          customer: { select: { displayName: true, email: true, phone: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      this.prisma.order.count({ where: { businessId } }),
+    ]);
+
+    return createPaginationResponse(orders.map(formatOrder), total, page, limit);
   }
 
   async updateStatus(orderId: string, dto: UpdateOrderStatusDto, requestingUserId: string, userRoles: string[] = []) {
