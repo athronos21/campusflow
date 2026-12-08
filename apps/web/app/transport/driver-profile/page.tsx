@@ -101,7 +101,7 @@ export default function DriverProfilePage() {
   if (loading) {
     return (
       <AppShell>
-        <PageHeader title="Driver Profile" backLink="/transport" />
+        <PageHeader title="Driver Profile" />
         <LoadingState />
       </AppShell>
     );
@@ -110,7 +110,7 @@ export default function DriverProfilePage() {
   if (!profile) {
     return (
       <AppShell>
-        <PageHeader title="Driver Profile" backLink="/transport" />
+        <PageHeader title="Driver Profile" />
         <div className="max-w-2xl mx-auto">
           <EmptyState
             icon={<Car className="h-12 w-12" />}
