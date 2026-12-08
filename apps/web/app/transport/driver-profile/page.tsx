@@ -37,6 +37,7 @@ export default function DriverProfilePage() {
 
   useEffect(() => {
     loadProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadProfile = async () => {
@@ -215,7 +216,7 @@ export default function DriverProfilePage() {
                 <AlertCircle className="h-5 w-5 text-yellow-600 mt-0.5" />
                 <div className="text-sm">
                   <p className="font-medium text-yellow-900">Verification Pending</p>
-                  <p className="text-yellow-700">Your driver profile is under review by campus administration. You'll be notified once verified.</p>
+                  <p className="text-yellow-700">Your driver profile is under review by campus administration. You&apos;ll be notified once verified.</p>
                 </div>
               </div>
             </CardContent>
