@@ -71,7 +71,6 @@ export default function DriverRegisterPage() {
       toast({
         title: 'Registration failed',
         description: error.message || 'Something went wrong',
-        variant: 'destructive',
       });
     } finally {
       setLoading(false);
