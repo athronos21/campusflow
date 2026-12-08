@@ -8,12 +8,27 @@ export class BookingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async createBooking(customerId: string, dto: CreateBookingDto) {
+    const appointmentTime = new Date(dto.startsAt);
+    const now = new Date();
+
+    // Validate booking is in the future
+    if (appointmentTime <= now) {
+      throw new ForbiddenException('Bookings must be for future appointments');
+    }
+
+    // Validate booking is not too far in the future (e.g., max 1 year)
+    const maxFutureDate = new Date();
+    maxFutureDate.setFullYear(maxFutureDate.getFullYear() + 1);
+    if (appointmentTime > maxFutureDate) {
+      throw new ForbiddenException('Bookings cannot be more than 1 year in advance');
+    }
+
     return this.prisma.booking.create({
       data: {
         customerId,
         businessId: dto.businessId,
         serviceName: dto.serviceName,
-        startsAt: new Date(dto.startsAt),
+        startsAt: appointmentTime,
         status: BookingStatus.requested,
       },
       include: {
@@ -43,6 +58,21 @@ export class BookingsService {
       throw new ForbiddenException('You can only cancel your own appointments');
     }
 
+    // Validate booking can be cancelled (not too close to appointment time)
+    const now = new Date();
+    const hoursUntilAppointment = (booking.startsAt.getTime() - now.getTime()) / (1000 * 60 * 60);
+    if (hoursUntilAppointment < 2) {
+      throw new ForbiddenException('Cannot cancel appointments less than 2 hours before start time');
+    }
+
+    // Validate status transition
+    if (booking.status === BookingStatus.cancelled) {
+      throw new ForbiddenException('Booking is already cancelled');
+    }
+    if (booking.status === BookingStatus.completed) {
+      throw new ForbiddenException('Cannot cancel completed appointments');
+    }
+
     return this.prisma.booking.update({
       where: { id: bookingId },
       data: { status: BookingStatus.cancelled },
@@ -67,6 +97,19 @@ export class BookingsService {
 
     if (!isOwner && !isStaff && !isAdmin) {
       throw new ForbiddenException('Not authorized to update this booking');
+    }
+
+    // Validate status transitions
+    const validTransitions: Record<BookingStatus, BookingStatus[]> = {
+      requested: ['confirmed', 'cancelled'],
+      confirmed: ['completed', 'cancelled'],
+      cancelled: [],
+      completed: [],
+    };
+
+    const allowedStatuses = validTransitions[booking.status];
+    if (!allowedStatuses.includes(status)) {
+      throw new ForbiddenException(`Cannot transition booking from ${booking.status} to ${status}`);
     }
 
     return this.prisma.booking.update({

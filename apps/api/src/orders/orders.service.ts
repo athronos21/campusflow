@@ -214,6 +214,21 @@ export class OrdersService {
       });
     }
 
+    // Validate status transitions
+    const validTransitions: Record<OrderStatus, OrderStatus[]> = {
+      pending: ['confirmed', 'cancelled'],
+      confirmed: ['preparing', 'cancelled'],
+      preparing: ['ready', 'cancelled'],
+      ready: ['completed', 'cancelled'],
+      cancelled: [],
+      completed: [],
+    };
+
+    const allowedStatuses = validTransitions[order.status];
+    if (!allowedStatuses.includes(dto.status as OrderStatus)) {
+      throw new BadRequestException(`Cannot transition order from ${order.status} to ${dto.status}`);
+    }
+
     const updatedOrder = await this.prisma.order.update({
       where: { id: orderId },
       data: { status: dto.status as OrderStatus },
