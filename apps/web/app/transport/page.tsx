@@ -37,6 +37,8 @@ import {
   ShieldCheck,
   ExternalLink,
   Copy,
+  Car,
+  Star,
 } from 'lucide-react';
 
 export default function TransportPage() {
@@ -49,6 +51,7 @@ export default function TransportPage() {
   const [userTickets, setUserTickets] = useState<TicketReservationDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDestination, setSelectedDestination] = useState<string>('all');
+  const [driverTrips, setDriverTrips] = useState<any[]>([]);
 
   // Seat Booking Dialog State
   const [selectedTrip, setSelectedTrip] = useState<TripDto | null>(null);
@@ -80,6 +83,9 @@ export default function TransportPage() {
     try {
       const data = await apiClient<TripDto[]>('/transport/trips');
       setTrips(data);
+      // Also fetch driver trips
+      const driverData = await apiClient<any[]>('/transport/drivers/trips');
+      setDriverTrips(driverData);
     } catch (err) {
       console.error('Failed to load trips:', err);
     } finally {
@@ -252,6 +258,43 @@ export default function TransportPage() {
     return t.route.destination.toLowerCase() === selectedDestination.toLowerCase();
   });
 
+  const filteredDriverTrips = driverTrips.filter((t) => {
+    if (selectedDestination === 'all') return true;
+    return t.destination.toLowerCase() === selectedDestination.toLowerCase();
+  });
+
+  // Get unique destinations from both trips and driver trips
+  const allDestinations = Array.from(
+    new Set([
+      ...trips.map(t => t.route.destination),
+      ...driverTrips.map(t => t.destination)
+    ])
+  );
+
+  // Get unique vehicle types from driver trips
+  const vehicleTypes = Array.from(
+    new Set(driverTrips.map(t => t.driver.vehicleType))
+  );
+
+  // Organize driver trips by destination and vehicle type
+  const organizedDriverTrips = allDestinations.reduce((acc, dest) => {
+    if (selectedDestination !== 'all' && dest.toLowerCase() !== selectedDestination.toLowerCase()) {
+      return acc;
+    }
+    const destTrips = driverTrips.filter(t => t.destination === dest);
+    const byVehicle = vehicleTypes.reduce((vAcc, vType) => {
+      const vehicleTrips = destTrips.filter(t => t.driver.vehicleType === vType);
+      if (vehicleTrips.length > 0) {
+        vAcc[vType] = vehicleTrips;
+      }
+      return vAcc;
+    }, {} as Record<string, any[]>);
+    if (Object.keys(byVehicle).length > 0) {
+      acc[dest] = byVehicle;
+    }
+    return acc;
+  }, {} as Record<string, Record<string, any[]>>);
+
   return (
     <AppShell maxWidth="6xl">
       <div className="space-y-6">
@@ -291,32 +334,36 @@ export default function TransportPage() {
             <div className="rounded-xl border border-border bg-card p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold text-muted-foreground mr-1">Destination:</span>
-                {[
-                  { id: 'all', label: 'All Routes' },
-                  { id: 'Dire Dawa', label: 'Dire Dawa (~50m)' },
-                  { id: 'Harar', label: 'Harar (~30m)' },
-                  { id: 'Addis Ababa', label: 'Addis Ababa (Coach)' },
-                ].map((dest) => (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={selectedDestination === 'all' ? 'secondary' : 'outline'}
+                  onClick={() => setSelectedDestination('all')}
+                  className="rounded-full"
+                >
+                  All Routes
+                </Button>
+                {allDestinations.map((dest) => (
                   <Button
-                    key={dest.id}
+                    key={dest}
                     type="button"
                     size="sm"
-                    variant={selectedDestination.toLowerCase() === dest.id.toLowerCase() ? 'secondary' : 'outline'}
-                    onClick={() => setSelectedDestination(dest.id)}
+                    variant={selectedDestination.toLowerCase() === dest.toLowerCase() ? 'secondary' : 'outline'}
+                    onClick={() => setSelectedDestination(dest)}
                     className="rounded-full"
                   >
-                    {dest.label}
+                    {dest}
                   </Button>
                 ))}
               </div>
               <div className="text-xs text-muted-foreground">
-                Showing <span className="font-mono font-bold text-foreground">{filteredTrips.length}</span> scheduled trips
+                Showing <span className="font-mono font-bold text-foreground">{filteredTrips.length + filteredDriverTrips.length}</span> total trips
               </div>
             </div>
 
             {loading ? (
               <LoadingState label="Loading scheduled departures..." count={3} />
-            ) : filteredTrips.length === 0 ? (
+            ) : filteredTrips.length === 0 && filteredDriverTrips.length === 0 ? (
               <EmptyState
                 icon={<Bus className="w-5 h-5" />}
                 title={selectedDestination === 'all' ? 'No scheduled shuttles currently posted' : 'No departures for this destination'}
@@ -329,73 +376,184 @@ export default function TransportPage() {
                 onAction={selectedDestination !== 'all' ? () => setSelectedDestination('all') : undefined}
               />
             ) : (
-              <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
-                {filteredTrips.map((trip) => {
-                  const depDate = new Date(trip.departureTime);
-                  const isLowSeats = trip.availableSeats <= 3;
+              <div className="space-y-8">
+                {/* Operator Trips Section */}
+                {filteredTrips.length > 0 && (
+                  <div>
+                    <h3 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
+                      <Bus className="h-5 w-5 text-primary" />
+                      Bus Operator Trips
+                    </h3>
+                    <div className="grid gap-5 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
+                      {filteredTrips.map((trip) => {
+                        const depDate = new Date(trip.departureTime);
+                        const isLowSeats = trip.availableSeats <= 3;
 
-                  return (
-                    <Card key={trip.id} className="flex flex-col justify-between">
-                      <CardHeader className="pb-3">
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <Badge variant="outline">{trip.operator?.name || 'Campus Shuttle'}</Badge>
-                          <Badge variant={isLowSeats ? 'danger' : 'success'}>
-                            {trip.availableSeats} seats left
-                          </Badge>
-                        </div>
-                        <CardTitle className="text-lg flex items-center gap-2">
-                          <span className="truncate">{trip.route.origin}</span>
-                          <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
-                          <span className="text-primary truncate">{trip.route.destination}</span>
-                        </CardTitle>
-                        <CardDescription className="text-xs space-y-1 pt-1">
-                          <span className="flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 shrink-0" /> {trip.route.departureStation}
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            <Navigation className="w-3.5 h-3.5 shrink-0" /> {trip.route.arrivalStation}
-                          </span>
-                          <span className="flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5 shrink-0" /> ~{trip.route.estimatedDurationMin} mins
-                            {trip.route.distanceKm ? ` • ${trip.route.distanceKm} km` : ''}
-                          </span>
-                        </CardDescription>
-                      </CardHeader>
+                        return (
+                          <Card key={trip.id} className="flex flex-col justify-between">
+                            <CardHeader className="pb-3">
+                              <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <Badge variant="outline">{trip.operator?.name || 'Campus Shuttle'}</Badge>
+                                <Badge variant={isLowSeats ? 'danger' : 'success'}>
+                                  {trip.availableSeats} seats left
+                                </Badge>
+                              </div>
+                              <CardTitle className="text-lg flex items-center gap-2">
+                                <span className="truncate">{trip.route.origin}</span>
+                                <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                                <span className="text-primary truncate">{trip.route.destination}</span>
+                              </CardTitle>
+                              <CardDescription className="text-xs space-y-1 pt-1">
+                                <span className="flex items-center gap-1.5">
+                                  <MapPin className="w-3.5 h-3.5 shrink-0" /> {trip.route.departureStation}
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                  <Navigation className="w-3.5 h-3.5 shrink-0" /> {trip.route.arrivalStation}
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                  <Clock className="w-3.5 h-3.5 shrink-0" /> ~{trip.route.estimatedDurationMin} mins
+                                  {trip.route.distanceKm ? ` • ${trip.route.distanceKm} km` : ''}
+                                </span>
+                              </CardDescription>
+                            </CardHeader>
 
-                      <CardContent className="pb-4">
-                        <div className="rounded-lg border border-border bg-muted/50 p-3 text-xs space-y-1">
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Vehicle</span>
-                            <span className="font-semibold text-foreground">{trip.vehicleType}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Departure</span>
-                            <span className="font-mono font-bold text-foreground tabular-nums">
-                              {depDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} &bull;{' '}
-                              {depDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          </div>
-                        </div>
-                      </CardContent>
+                            <CardContent className="pb-4">
+                              <div className="rounded-lg border border-border bg-muted/50 p-3 text-xs space-y-1">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Vehicle</span>
+                                  <span className="font-semibold text-foreground">{trip.vehicleType}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">Departure</span>
+                                  <span className="font-mono font-bold text-foreground tabular-nums">
+                                    {depDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} &bull;{' '}
+                                    {depDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                                  </span>
+                                </div>
+                              </div>
+                            </CardContent>
 
-                      <CardFooter className="pt-3 border-t border-border flex items-center justify-between gap-3">
-                        <div>
-                          <div className="text-[11px] text-muted-foreground font-medium">Fare per seat</div>
-                          <div className="font-mono text-xl font-black text-secondary tabular-nums">
-                            {formatETB(trip.priceMinor)}
+                            <CardFooter className="pt-3 border-t border-border flex items-center justify-between gap-3">
+                              <div>
+                                <div className="text-[11px] text-muted-foreground font-medium">Fare per seat</div>
+                                <div className="font-mono text-xl font-black text-secondary tabular-nums">
+                                  {formatETB(trip.priceMinor)}
+                                </div>
+                              </div>
+                              <Button
+                                disabled={trip.availableSeats === 0}
+                                variant="secondary"
+                                onClick={() => openSeatPicker(trip)}
+                              >
+                                {trip.availableSeats === 0 ? 'Sold Out' : 'Select Seat'}
+                              </Button>
+                            </CardFooter>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Driver Trips Section - Organized by Destination and Vehicle Type */}
+                {Object.keys(organizedDriverTrips).length > 0 && (
+                  <div>
+                    <h3 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
+                      <Car className="h-5 w-5 text-amber-500" />
+                      Ride-sharing (Drivers)
+                    </h3>
+                    {Object.entries(organizedDriverTrips).map(([destination, vehiclesByType]) => (
+                      <div key={destination} className="space-y-6 mb-8">
+                        <h4 className="text-base font-semibold text-foreground flex items-center gap-2">
+                          <MapPin className="h-4 w-4 text-primary" />
+                          {destination}
+                        </h4>
+                        {Object.entries(vehiclesByType as Record<string, any[]>).map(([vehicleType, trips]) => (
+                          <div key={vehicleType} className="space-y-4">
+                            <div className="flex items-center gap-2 mb-3">
+                              <Badge className="bg-amber-500/10 text-amber-600 border-amber-500/20">
+                                {vehicleType}
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">{trips.length} trips available</span>
+                            </div>
+                            <div className="grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
+                              {trips.map((trip) => {
+                                const depDate = new Date(trip.departureTime);
+                                const isLowSeats = trip.availableSeats <= 1;
+
+                                return (
+                                  <Card key={trip.id} className="flex flex-col justify-between border-amber-500/20">
+                                    <CardHeader className="pb-3">
+                                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                                        <Badge variant="outline" className="text-amber-600 border-amber-500/30">
+                                          <Car className="w-3 h-3 mr-1" />
+                                          {trip.driver.user.displayName}
+                                        </Badge>
+                                        <Badge variant={isLowSeats ? 'danger' : 'success'}>
+                                          {trip.availableSeats} seats
+                                        </Badge>
+                                      </div>
+                                      <CardTitle className="text-base flex items-center gap-2">
+                                        <span className="truncate">{trip.origin}</span>
+                                        <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                                        <span className="text-primary truncate">{trip.destination}</span>
+                                      </CardTitle>
+                                      <CardDescription className="text-xs space-y-1 pt-1">
+                                        <span className="flex items-center gap-1.5">
+                                          <MapPin className="w-3.5 h-3.5 shrink-0" /> {trip.route?.departureStation || trip.origin}
+                                        </span>
+                                        <span className="flex items-center gap-1.5">
+                                          <Star className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                                          {trip.driver.rating?.toFixed(1) || 'N/A'} rating
+                                        </span>
+                                      </CardDescription>
+                                    </CardHeader>
+
+                                    <CardContent className="pb-4">
+                                      <div className="rounded-lg border border-border bg-muted/50 p-3 text-xs space-y-1">
+                                        <div className="flex justify-between">
+                                          <span className="text-muted-foreground">Vehicle</span>
+                                          <span className="font-semibold text-foreground capitalize">{trip.driver.vehicleType}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                          <span className="text-muted-foreground">Plate</span>
+                                          <span className="font-mono font-medium text-foreground uppercase">{trip.driver.vehiclePlate}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                          <span className="text-muted-foreground">Departure</span>
+                                          <span className="font-mono font-bold text-foreground tabular-nums">
+                                            {depDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} &bull;{' '}
+                                            {depDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </CardContent>
+
+                                    <CardFooter className="pt-3 border-t border-border flex items-center justify-between gap-3">
+                                      <div>
+                                        <div className="text-[11px] text-muted-foreground font-medium">Fare per seat</div>
+                                        <div className="font-mono text-xl font-black text-amber-600 tabular-nums">
+                                          {formatETB(trip.priceMinor)}
+                                        </div>
+                                      </div>
+                                      <Button
+                                        disabled={trip.availableSeats === 0}
+                                        className="bg-amber-500 hover:bg-amber-600"
+                                        onClick={() => openSeatPicker(trip)}
+                                      >
+                                        {trip.availableSeats === 0 ? 'Full' : 'Book Seat'}
+                                      </Button>
+                                    </CardFooter>
+                                  </Card>
+                                );
+                              })}
+                            </div>
                           </div>
-                        </div>
-                        <Button
-                          disabled={trip.availableSeats === 0}
-                          variant="secondary"
-                          onClick={() => openSeatPicker(trip)}
-                        >
-                          {trip.availableSeats === 0 ? 'Sold Out' : 'Select Seat'}
-                        </Button>
-                      </CardFooter>
-                    </Card>
-                  );
-                })}
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
