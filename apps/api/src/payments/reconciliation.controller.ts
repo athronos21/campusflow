@@ -14,8 +14,8 @@ export class ReconciliationController {
   @Get('daily')
   @ApiOperation({ summary: 'Generate daily payment reconciliation report (admin only)' })
   async getDailyReport(
-    @Query('date') date?: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Query('date') date?: string,
   ) {
     // Only admins can access reconciliation
     if (!user.roles.includes('campus_admin')) {
@@ -27,8 +27,8 @@ export class ReconciliationController {
   @Get('summary')
   @ApiOperation({ summary: 'Get reconciliation summary for N days (admin only)' })
   async getSummary(
-    @Query('days') days?: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Query('days') days?: string,
   ) {
     if (!user.roles.includes('campus_admin')) {
       throw new Error('Not authorized: admin access required');
