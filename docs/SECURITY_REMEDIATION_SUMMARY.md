@@ -8,7 +8,7 @@
 
 This document summarizes the security and production-readiness remediation work completed in response to the comprehensive technical audit. All critical security vulnerabilities identified in Phase 1 have been addressed, along with significant progress on Phase 2 (business correctness) and Phase 3 (engineering quality).
 
-## Completed Remediations (20/29 tasks - 69%)
+## Completed Remediations (21/29 tasks - 72%)
 
 ### Phase 1: Critical Security ✅ (8/8 complete)
 
@@ -144,7 +144,7 @@ All critical security vulnerabilities have been fixed:
     - File: `apps/api/src/main.ts`
     - Applied as global logger
 
-### Phase 4: Production Preparation ✅ (1/6 complete)
+### Phase 4: Production Preparation ✅ (2/6 complete)
 
 21. **Replace db push with Prisma Migrations** ⏸️ (Pending)
 
@@ -153,7 +153,12 @@ All critical security vulnerabilities have been fixed:
     - Added NODE_ENV === 'production' check to skip seed in production
     - Prevents demo accounts from being created in production
 
-23. **Backup and Restoration Testing** ⏸️ (Pending)
+23. **Backup and Restoration Testing** ✅
+    - File: `scripts/backup-db.sh` (new)
+    - File: `scripts/restore-db.sh` (new)
+    - Added PostgreSQL backup and restoration scripts
+    - Automatic cleanup of backups older than 7 days
+    - Compression support for backup files
 
 24. **Docker Production Images in CI** ⏸️ (Pending)
 
@@ -214,7 +219,7 @@ All builds successful with only 1 non-blocking ESLint warning.
 27. fix(web): remove backLink prop from driver register
 28. fix(web): add type cast for Object.entries to resolve TypeScript error
 
-## Remaining Work (9 tasks)
+## Remaining Work (8 tasks)
 
 **High Priority:**
 - Payment reconciliation service
