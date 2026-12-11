@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { BookingsService } from '../apps/api/src/bookings/bookings.service';
 import { AuthService } from '../apps/api/src/auth/auth.service';
 import { ModerationService } from '../apps/api/src/moderation/moderation.service';

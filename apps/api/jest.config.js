@@ -1,10 +1,9 @@
 module.exports = {
-  preset: '@nestjs/testing',
   testEnvironment: 'node',
   roots: ['<rootDir>/src', '<rootDir>/test'],
   testMatch: ['**/*.spec.ts'],
   transform: {
-    '^.+\\.(t|j)s$': 'ts-jest',
+    '^.+\\.(t|j)s$': ['ts-jest', { isolatedModules: true }],
   },
   collectCoverageFrom: [
     'src/**/*.(t|j)s',

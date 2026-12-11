@@ -66,6 +66,38 @@ jobs:
       - name: Build Next.js Web App
         run: pnpm --filter @campusflow/web build
 
+  docker-build:
+    name: Build Production Docker Images
+    needs: backend-and-web
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build API Production Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          load: true
+          tags: campusflow/api:latest
+          cache-from: type=registry,ref=campusflow/api:cache
+          cache-to: type=registry,ref=campusflow/api:cache,mode=max
+
+      - name: Build Web Production Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          load: true
+          tags: campusflow/web:latest
+          cache-from: type=registry,ref=campusflow/web:cache
+          cache-to: type=registry,ref=campusflow/web:cache,mode=max
+
   mobile:
     name: Flutter Mobile Checks
     runs-on: ubuntu-latest

@@ -4,6 +4,7 @@ import { PaymentsService } from './payments.service';
 import { InitializePaymentDto, PaymentWebhookDto } from './dto/payments.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser, AuthenticatedUser } from '../common/decorators/current-user.decorator';
+import { RateLimit } from '../common/decorators/rate-limit.decorator';
 
 @ApiTags('Payments & Transactions')
 @Controller('payments')
@@ -12,6 +13,7 @@ export class PaymentsController {
 
   @Post('initialize')
   @UseGuards(JwtAuthGuard)
+  @RateLimit({ max: 10, windowSeconds: 60, keyGenerator: 'ip+user' })
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Initialize a payment (Telebirr, CBE Birr, Cash)' })
   initializePayment(@Request() req: any, @Body() dto: InitializePaymentDto) {
@@ -20,6 +22,7 @@ export class PaymentsController {
 
   @Post('verify/:reference')
   @UseGuards(JwtAuthGuard)
+  @RateLimit({ max: 30, windowSeconds: 60, keyGenerator: 'ip+user' })
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Query payment status (verification requires webhook)' })
   verifyPayment(@Request() req: any, @Param('reference') reference: string) {
@@ -27,6 +30,7 @@ export class PaymentsController {
   }
 
   @Post('webhook')
+  @RateLimit({ max: 100, windowSeconds: 60, keyGenerator: 'ip' })
   @ApiOperation({ summary: 'Payment gateway webhook callback (Telebirr / Chapa)' })
   handleWebhook(@Body() dto: PaymentWebhookDto) {
     return this.paymentsService.handleWebhook(dto);

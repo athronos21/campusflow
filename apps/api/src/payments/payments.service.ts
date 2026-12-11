@@ -3,10 +3,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { InitializePaymentDto, PaymentWebhookDto } from './dto/payments.dto';
 import { randomBytes } from 'crypto';
 import { generateTelebirrSignature, verifyTelebirrSignature, verifyCbeBirrSignature } from './gateway-crypto';
+import { VerifyEtService, PROVIDER_TO_BANK_MAP } from './verify-et.service';
 
 @Injectable()
 export class PaymentsService {
-  constructor(private prisma: PrismaService) {}
+  private readonly verifyEt: VerifyEtService;
+
+  constructor(private prisma: PrismaService) {
+    this.verifyEt = new VerifyEtService();
+  }
 
   async initializePayment(userId: string, dto: InitializePaymentDto) {
     if (!dto.orderId && !dto.reservationId) {
@@ -205,6 +210,55 @@ export class PaymentsService {
     }
 
     if (dto.status === 'succeeded') {
+      // SECURITY: Independent third-party verification via Verify.ET
+      // In simulation mode, skip Verify.ET (no real data to verify against)
+      // In sandbox/live mode, Verify.ET confirmation is required before marking paid
+      if (gatewayMode !== 'simulation') {
+        try {
+          const verifyEtResult = await this.verifyEt.verifyPayment(
+            dto.provider,
+            dto.providerReference,
+            payment.amountMinor,
+          );
+
+          // Cross-check the amount returned by Verify.ET against our expected amount
+          const amountCheck = this.verifyEt.crossCheckAmount(
+            verifyEtResult,
+            payment.amountMinor,
+          );
+
+          if (!amountCheck.matched) {
+            throw new BadRequestException(
+              `Amount mismatch: Verify.ET reports ${amountCheck.verifiedAmountMinor} minor units, expected ${payment.amountMinor}`,
+            );
+          }
+
+          // Log Verify.ET transaction ID for audit trail
+          // Note: order/reservation relations are not included in the findFirst above,
+          // so we use nullable fields directly. The audit log is non-blocking.
+          this.prisma.auditLog.create({
+            data: {
+              actorId: undefined,
+              campusId: undefined,
+              action: 'payment_verified_external',
+              entityType: 'Payment',
+              entityId: payment.id,
+            },
+          }).catch(() => {}); // Non-blocking audit log
+        } catch (err: any) {
+          // If Verify.ET is unreachable in production, fail closed (do not mark as paid)
+          if (gatewayMode === 'live') {
+            throw new UnauthorizedException(
+              `Verify.ET verification failed: ${err?.message ?? 'Unknown error'}`,
+            );
+          }
+          // In sandbox mode, log warning but continue (Verify.ET may not have test data)
+          console.warn(
+            `[WARN] Verify.ET verification skipped in sandbox mode: ${err?.message ?? 'Unknown error'}`,
+          );
+        }
+      }
+
       // Process successful payment with provider confirmation
       const updated = await this.prisma.$transaction(async (tx) => {
         const updatedPayment = await tx.payment.update({

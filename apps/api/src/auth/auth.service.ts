@@ -55,12 +55,17 @@ export class AuthService {
       roles,
     });
 
-    // Generate refresh token (random 32-byte string)
+    // Generate refresh token (random 32-byte string) and persist it
     const refreshToken = randomBytes(32).toString('hex');
+    const refreshTokenExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
-    // Store refresh token in user record (in production, use separate table with expiry)
-    // For now, we'll skip storing to avoid schema changes - this is a simplified implementation
-    // TODO: Implement proper refresh token table with expiry and revocation
+    await this.prisma.refreshToken.create({
+      data: {
+        token: refreshToken,
+        userId: user.id,
+        expiresAt: refreshTokenExpiry,
+      },
+    });
 
     return {
       accessToken,
@@ -105,8 +110,17 @@ export class AuthService {
       roles,
     });
 
-    // Generate refresh token
+    // Generate refresh token (random 32-byte string) and persist it
     const refreshToken = randomBytes(32).toString('hex');
+    const refreshTokenExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+    await this.prisma.refreshToken.create({
+      data: {
+        token: refreshToken,
+        userId: user.id,
+        expiresAt: refreshTokenExpiry,
+      },
+    });
 
     return {
       accessToken,
@@ -126,9 +140,88 @@ export class AuthService {
   }
 
   async refreshTokens(refreshToken: string) {
-    // TODO: Implement proper refresh token validation from database
-    // For now, this is a placeholder - refresh tokens need a proper table
-    throw new UnauthorizedException('Refresh token not yet implemented - please login again');
+    // Find the refresh token in the database
+    const storedToken = await this.prisma.refreshToken.findUnique({
+      where: { token: refreshToken },
+      include: { user: { include: { memberships: true } } },
+    });
+
+    if (!storedToken) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    // Check if token is revoked
+    if (storedToken.revokedAt !== null) {
+      throw new UnauthorizedException('Refresh token has been revoked');
+    }
+
+    // Check if token is expired
+    if (storedToken.expiresAt < new Date()) {
+      throw new UnauthorizedException('Refresh token has expired');
+    }
+
+    const user = storedToken.user;
+
+    // Check user is still active
+    if (user.status !== 'active') {
+      throw new UnauthorizedException('User account is not active');
+    }
+
+    // Check user has at least one active membership
+    const activeMemberships = user.memberships.filter((m) => m.status === 'active');
+    if (activeMemberships.length === 0) {
+      throw new UnauthorizedException('No active campus memberships found');
+    }
+
+    // Token rotation: revoke the old token and issue a new one
+    await this.prisma.refreshToken.update({
+      where: { id: storedToken.id },
+      data: { revokedAt: new Date() },
+    });
+
+    const roles = activeMemberships.map((m) => m.role);
+    const newAccessToken = signAccessToken({
+      sub: user.id,
+      email: user.email,
+      roles,
+    });
+
+    const newRefreshToken = randomBytes(32).toString('hex');
+    const newRefreshTokenExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+    await this.prisma.refreshToken.create({
+      data: {
+        token: newRefreshToken,
+        userId: user.id,
+        expiresAt: newRefreshTokenExpiry,
+      },
+    });
+
+    return {
+      accessToken: newAccessToken,
+      refreshToken: newRefreshToken,
+      user: {
+        id: user.id,
+        displayName: user.displayName,
+        email: user.email,
+        phone: user.phone,
+        status: user.status,
+        memberships: activeMemberships.map((m) => ({
+          campusId: m.campusId,
+          role: m.role,
+        })),
+      },
+    };
+  }
+
+  async logout(refreshToken: string) {
+    // Revoke the refresh token
+    await this.prisma.refreshToken.updateMany({
+      where: { token: refreshToken },
+      data: { revokedAt: new Date() },
+    });
+
+    return { success: true, message: 'Logged out successfully' };
   }
 
   async getMe(userId: string) {

@@ -20,6 +20,7 @@ dependencies:
   # Performance
   flutter_riverpod: ^2.4.9
   cached_network_image: ^3.3.1
+  dio_cache_interceptor: ^3.2.0+2
 
 dev_dependencies:
   flutter_test:

@@ -208,6 +208,7 @@ CREATE TABLE "payments" (
     "wallet_transaction_id" UUID,
     "provider" TEXT NOT NULL,
     "provider_reference" TEXT,
+    "idempotency_key" TEXT,
     "amount_minor" BIGINT NOT NULL,
     "currency" CHAR(3) NOT NULL DEFAULT 'ETB',
     "status" "PaymentStatus" NOT NULL DEFAULT 'pending',
@@ -215,6 +216,12 @@ CREATE TABLE "payments" (
 
     CONSTRAINT "payments_pkey" PRIMARY KEY ("id")
 );
+
+-- CreateIndex
+CREATE UNIQUE INDEX "payments_provider_provider_reference_key" ON "payments"("provider", "provider_reference");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "payments_idempotency_key_key" ON "payments"("idempotency_key");
 
 -- CreateTable
 CREATE TABLE "announcements" (

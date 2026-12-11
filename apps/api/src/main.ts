@@ -27,6 +27,8 @@ import { join } from 'path';
 import * as express from 'express';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { AppLogger } from './common/logger/logger.service';
+import { Reflector } from '@nestjs/core';
+import { RateLimitGuard } from './common/guards/rate-limit.guard';
 
 async function bootstrap() {
   // Security validation: fail startup if critical secrets are missing or using defaults
@@ -36,8 +38,18 @@ async function bootstrap() {
   }
 
   const dbUrl = process.env.DATABASE_URL;
-  if (!dbUrl || dbUrl.includes('campusflow_secure_prod_pwd') || dbUrl.includes('postgres')) {
-    throw new Error('DATABASE_URL must be set to a secure value (not default). Set it in .env or environment variables.');
+  if (!dbUrl) {
+    throw new Error('DATABASE_URL must be set. Set it in .env or environment variables.');
+  }
+  // Check for known insecure default production passwords
+  const insecureDefaults = ['campusflow_secure_prod_pwd', 'postgres', 'password', 'admin', 'changeme'];
+  const hasInsecureDefault = insecureDefaults.some((defaultVal) =>
+    dbUrl.toLowerCase().includes(defaultVal.toLowerCase()),
+  );
+  if (process.env.NODE_ENV === 'production' && hasInsecureDefault) {
+    throw new Error(
+      'DATABASE_URL uses an insecure default password in production. Set a secure password.',
+    );
   }
 
   const jwtExpiration = process.env.JWT_EXPIRATION;
@@ -45,9 +57,26 @@ async function bootstrap() {
     console.warn('[WARN] JWT_EXPIRATION not set, using default 15 minutes');
   }
 
+  // Verify.ET is required for production payment verification
+  const verifyEtApiKey = process.env.VERIFY_ET_API_KEY;
+  const nodeEnv = process.env.NODE_ENV || 'development';
+  if (nodeEnv === 'production' && !verifyEtApiKey) {
+    throw new Error(
+      'VERIFY_ET_API_KEY must be set in production. Get your API key from https://verify.et/',
+    );
+  } else if (!verifyEtApiKey) {
+    console.warn(
+      '[WARN] VERIFY_ET_API_KEY not set. Payment webhooks in simulation mode will skip third-party verification.',
+    );
+  }
+
   const app = await NestFactory.create(AppModule, {
     logger: new AppLogger(),
   });
+
+  // Global rate limiting guard (enforced only on routes with @RateLimit() decorator)
+  const reflector = app.get(Reflector);
+  app.useGlobalGuards(new RateLimitGuard(reflector));
 
   // Enable graceful shutdown hooks for socket and connection release
   app.enableShutdownHooks();

@@ -1,23 +1,14 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { PageHeader } from '@/components/layout/page-header';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { ProductCard } from '@/components/product-card';
+import { ProductForm } from '@/components/product-form';
 import { useToast } from '@/components/ui/toast';
-import { apiClient, resolveMediaUrl, uploadImage } from '@/lib/api-client';
+import { apiClient, uploadImage } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import { resolveMerchantBusinessId, type BusinessSummaryRef } from '@/lib/merchant-helpers';
 import { Camera, Loader2, Plus, Utensils } from 'lucide-react';
@@ -39,16 +30,9 @@ export default function MerchantMenuPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
-  const [newName, setNewName] = useState<string>('');
-  const [newPriceETB, setNewPriceETB] = useState<string>('');
-  const [newDescription, setNewDescription] = useState<string>('');
-  const [uploadedImageUrl, setUploadedImageUrl] = useState<string>('');
-  const [isUploadingPhoto, setIsUploadingPhoto] = useState<boolean>(false);
-  const [previewError, setPreviewError] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [updatingPhotoId, setUpdatingPhotoId] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -86,6 +70,39 @@ export default function MerchantMenuPage() {
     if (businessId) fetchProducts();
   }, [businessId, fetchProducts]);
 
+  const handleCreateProduct = async (data: {
+    name: string;
+    priceMinor: number;
+    description: string;
+    imageUrl: string;
+  }) => {
+    if (!businessId) return;
+    try {
+      setIsSubmitting(true);
+      await apiClient(`/products/business/${businessId}`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: data.name,
+          description: data.description || undefined,
+          priceMinor: data.priceMinor,
+          currency: 'ETB',
+          isAvailable: true,
+          imageUrl: data.imageUrl,
+        }),
+      });
+      toast({ title: 'Menu item added', variant: 'success' });
+      await fetchProducts();
+    } catch (err: unknown) {
+      toast({
+        title: 'Could not add item',
+        description: err instanceof Error ? err.message : 'Save failed',
+        variant: 'error',
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleToggle = async (productId: string, current: boolean) => {
     try {
       await apiClient(`/products/${productId}/availability`, {
@@ -103,48 +120,6 @@ export default function MerchantMenuPage() {
         description: err instanceof Error ? err.message : 'Could not update availability',
         variant: 'error',
       });
-    }
-  };
-
-  const resetAddForm = () => {
-    setNewName('');
-    setNewPriceETB('');
-    setNewDescription('');
-    setUploadedImageUrl('');
-    setPreviewError(false);
-    setIsUploadingPhoto(false);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
-
-  const handleAddModalOpenChange = (open: boolean) => {
-    setShowAddModal(open);
-    if (!open) {
-      resetAddForm();
-    }
-  };
-
-  const handleAddPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      setIsUploadingPhoto(true);
-      setPreviewError(false);
-      const url = await uploadImage(file);
-      setUploadedImageUrl(url);
-    } catch (err: unknown) {
-      toast({
-        title: 'Photo upload failed',
-        description: err instanceof Error ? err.message : 'Could not upload image',
-        variant: 'error',
-      });
-      setUploadedImageUrl('');
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-    } finally {
-      setIsUploadingPhoto(false);
     }
   };
 
@@ -177,48 +152,6 @@ export default function MerchantMenuPage() {
       });
     } finally {
       setUpdatingPhotoId(null);
-    }
-  };
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!businessId) return;
-    if (!uploadedImageUrl) {
-      toast({
-        title: 'Item photo required',
-        description: 'Please upload a photo before adding this menu item.',
-        variant: 'error',
-      });
-      return;
-    }
-    try {
-      setIsSubmitting(true);
-      const priceMinor = Math.round(parseFloat(newPriceETB) * 100);
-
-      await apiClient(`/products/business/${businessId}`, {
-        method: 'POST',
-        body: JSON.stringify({
-          name: newName,
-          description: newDescription || undefined,
-          priceMinor,
-          currency: 'ETB',
-          isAvailable: true,
-          imageUrl: uploadedImageUrl,
-        }),
-      });
-
-      resetAddForm();
-      setShowAddModal(false);
-      toast({ title: 'Menu item added', variant: 'success' });
-      await fetchProducts();
-    } catch (err: unknown) {
-      toast({
-        title: 'Could not add item',
-        description: err instanceof Error ? err.message : 'Save failed',
-        variant: 'error',
-      });
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -312,108 +245,12 @@ export default function MerchantMenuPage() {
         </div>
       )}
 
-      <Dialog open={showAddModal} onOpenChange={handleAddModalOpenChange}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Add New Menu Item</DialogTitle>
-            <DialogDescription>
-              Create a new product listing in your campus catalog.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="menu-name" className="text-xs font-semibold">Item Name</Label>
-              <Input
-                id="menu-name"
-                type="text"
-                required
-                placeholder="e.g. Sambusa (Meat / Lentil)"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="menu-price" className="text-xs font-semibold">Price (ETB)</Label>
-              <Input
-                id="menu-price"
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                placeholder="e.g. 25.00"
-                value={newPriceETB}
-                onChange={(e) => setNewPriceETB(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="menu-desc" className="text-xs font-semibold">Description (Optional)</Label>
-              <Input
-                id="menu-desc"
-                type="text"
-                placeholder="e.g. Freshly fried crispy pastry snack"
-                value={newDescription}
-                onChange={(e) => setNewDescription(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="menu-photo" className="text-xs font-semibold">Item Photo *</Label>
-              <Input
-                ref={fileInputRef}
-                id="menu-photo"
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
-                disabled={isUploadingPhoto || isSubmitting}
-                onChange={handleAddPhotoChange}
-              />
-              {isUploadingPhoto && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Uploading photo...</span>
-                </div>
-              )}
-              {uploadedImageUrl && !isUploadingPhoto && (
-                <div className="flex items-center gap-3 pt-1">
-                  <div className="w-16 h-16 rounded-lg overflow-hidden bg-muted border border-border shrink-0 flex items-center justify-center">
-                    {!previewError && resolveMediaUrl(uploadedImageUrl) ? (
-                      <img
-                        src={resolveMediaUrl(uploadedImageUrl)!}
-                        alt="Item preview"
-                        className="w-full h-full object-cover"
-                        onError={() => setPreviewError(true)}
-                      />
-                    ) : (
-                      <Utensils className="w-5 h-5 text-muted-foreground" />
-                    )}
-                  </div>
-                  <span className="text-xs text-emerald-700 font-medium">
-                    Photo uploaded and ready
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleAddModalOpenChange(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={!uploadedImageUrl || isUploadingPhoto || isSubmitting}
-              >
-                {isSubmitting ? 'Saving...' : 'Add Item'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <ProductForm
+        open={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        onSubmit={handleCreateProduct}
+        isSubmitting={isSubmitting}
+      />
     </div>
   );
 }

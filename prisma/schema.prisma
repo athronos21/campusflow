@@ -247,6 +247,7 @@ model User {
 
   sessions           Session[]
   accounts           Account[]
+  refreshTokens      RefreshToken[]
   memberships        CampusMembership[]
   ownedBusinesses    Business[]              @relation("BusinessOwner")
   staffRoles         BusinessStaff[]
@@ -893,6 +894,21 @@ model MealPass {
 
   @@index([studentProfileId, isActive], name: "idx_meal_pass_student")
   @@map("meal_passes")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  token     String   @unique @map("token")
+  userId    String   @map("user_id") @db.Uuid
+  expiresAt DateTime @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], name: "idx_refresh_token_user")
+  @@index([token], name: "idx_refresh_token_token")
+  @@map("refresh_tokens")
 }
 
 model MealScanLog {

@@ -235,8 +235,8 @@ export class OrdersService {
 
     // Validate status transitions
     const validTransitions: Record<string, string[]> = {
-      pending: ['confirmed', 'cancelled'],
-      confirmed: ['preparing', 'cancelled'],
+      pending: ['accepted', 'cancelled'],
+      accepted: ['preparing', 'cancelled'],
       preparing: ['ready', 'cancelled'],
       ready: ['completed', 'cancelled'],
       cancelled: [],
