@@ -44,6 +44,7 @@ import { Reflector } from '@nestjs/core';
 import { RateLimitGuard } from './common/guards/rate-limit.guard';
 import { RequestLoggingInterceptor } from './common/interceptors/request-logging.interceptor';
 import { PrismaService } from './prisma/prisma.service';
+import { missingTelebirrConfig, readTelebirrConfig } from './payments/providers/telebirr-h5.provider';
 
 async function bootstrap() {
   // Security validation: fail startup if critical secrets are missing or using defaults
@@ -103,12 +104,21 @@ async function bootstrap() {
           'verification and would let anyone mark orders as paid. Use "live" (or "sandbox" for staging).',
       );
     }
-    for (const secretName of ['TELEBIRR_APP_KEY', 'CBE_BIRR_API_KEY']) {
-      const value = process.env[secretName];
-      if (!value || !value.trim()) {
+    if (gatewayMode === 'live') {
+      const missing = missingTelebirrConfig(readTelebirrConfig());
+      if (missing.length > 0) {
         throw new Error(
-          `${secretName} must be set in production. Refusing to fall back to the public development key.`,
+          `PAYMENT_GATEWAY_MODE=live requires the Telebirr merchant configuration. Missing: ${missing.join(', ')}.`,
         );
+      }
+    } else {
+      for (const secretName of ['TELEBIRR_APP_KEY', 'CBE_BIRR_API_KEY']) {
+        const value = process.env[secretName];
+        if (!value || !value.trim()) {
+          throw new Error(
+            `${secretName} must be set in production. Refusing to fall back to the public development key.`,
+          );
+        }
       }
     }
   }

@@ -1,10 +1,15 @@
-import { Injectable, NotFoundException, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, UnauthorizedException, InternalServerErrorException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { InitializePaymentDto, PaymentWebhookDto } from './dto/payments.dto';
 import { randomBytes } from 'crypto';
 import { generateTelebirrSignature, verifyTelebirrSignature, verifyCbeBirrSignature } from './gateway-crypto';
 import { VerifyEtService } from './verify-et.service';
 import { writeAudit } from '../common/audit/audit';
+import {
+  TelebirrH5Provider,
+  missingTelebirrConfig,
+  readTelebirrConfig,
+} from './providers/telebirr-h5.provider';
 
 /**
  * Gateway secrets must never silently fall back to the public development
@@ -86,24 +91,45 @@ export class PaymentsService {
     let qrData = '';
     let checkoutUrl = '';
     let signature = '';
+    let checkoutParams: Record<string, string> | undefined;
 
     if (dto.provider === 'telebirr') {
-      const payloadToSign = {
-        appId: telebirrAppId,
-        shortCode: telebirrShortCode,
-        outTradeNo: providerRef,
-        totalAmount: amountInBirr,
-        nonce: randomBytes(8).toString('hex'),
-        timestamp: Date.now().toString(),
-      };
-      signature = generateTelebirrSignature(payloadToSign, telebirrAppKey);
+      if (gatewayMode === 'live') {
+        // Real H5 checkout: sign the pre-order parameters with the merchant
+        // private key. The client submits them to the provider endpoint.
+        const telebirr = new TelebirrH5Provider();
+        if (!telebirr.isConfigured()) {
+          throw new InternalServerErrorException(
+            `Telebirr live payments are not configured. Missing: ${missingTelebirrConfig(
+              readTelebirrConfig(),
+            ).join(', ')}`,
+          );
+        }
+        const checkout = telebirr.buildCheckout({
+          outTradeNo: providerRef,
+          totalAmount: amountInBirr,
+          subject: `CampusFlow ${dto.orderId ? 'order' : 'ticket'} ${dto.orderId ?? dto.reservationId ?? ''}`.trim(),
+        });
+        signature = checkout.signature;
+        checkoutUrl = checkout.submissionUrl;
+        checkoutParams = checkout.params;
+        instructions = `Complete the Telebirr payment to confirm this transaction. Ref: ${providerRef}`;
+      } else {
+        const payloadToSign = {
+          appId: telebirrAppId,
+          shortCode: telebirrShortCode,
+          outTradeNo: providerRef,
+          totalAmount: amountInBirr,
+          nonce: randomBytes(8).toString('hex'),
+          timestamp: Date.now().toString(),
+        };
+        signature = generateTelebirrSignature(payloadToSign, telebirrAppKey);
 
-      ussdDial = `*127*1*${telebirrShortCode}*${amountInBirr}#`;
-      qrData = `telebirr://pay?to=${telebirrShortCode}&amount=${amountInBirr}&ref=${providerRef}&sign=${signature}`;
-      checkoutUrl = gatewayMode === 'live'
-        ? `https://telebirr.ethiotelecom.et/h5/pay?outTradeNo=${providerRef}&sign=${signature}`
-        : `https://sandbox.telebirr.et/pay?outTradeNo=${providerRef}&sign=${signature}`;
-      instructions = `Dial ${ussdDial} on your Ethio Telecom phone, scan QR with Telebirr App, or pay directly via link. Ref: ${providerRef}`;
+        ussdDial = `*127*1*${telebirrShortCode}*${amountInBirr}#`;
+        qrData = `telebirr://pay?to=${telebirrShortCode}&amount=${amountInBirr}&ref=${providerRef}&sign=${signature}`;
+        checkoutUrl = `https://sandbox.telebirr.et/pay?outTradeNo=${providerRef}&sign=${signature}`;
+        instructions = `Dial ${ussdDial} on your Ethio Telecom phone, scan QR with Telebirr App, or pay directly via link. Ref: ${providerRef}`;
+      }
     } else if (dto.provider === 'cbe_birr') {
       const cbeShortCode = process.env.CBE_BIRR_SHORT_CODE || '882194';
       ussdDial = `*847#`;
@@ -124,6 +150,7 @@ export class PaymentsService {
       ussdDial,
       qrData,
       checkoutUrl,
+      ...(checkoutParams ? { checkoutParams } : {}),
       signature,
       gatewayMode,
       instructions,
@@ -177,7 +204,37 @@ export class PaymentsService {
       throw new UnauthorizedException('Webhook signature is required');
     }
 
-    if (dto.signature) {
+    if (gatewayMode === 'live') {
+      // Live Telebirr callbacks are signed with RSA-SHA256 by Ethio Telecom.
+      // Verification MUST run over the exact provider payload; a re-constructed
+      // subset cannot be trusted.
+      if (dto.provider !== 'telebirr') {
+        throw new BadRequestException('Live webhooks are only implemented for Telebirr');
+      }
+      if (!dto.payload) {
+        throw new UnauthorizedException(
+          'Live webhook must include the raw provider payload for signature verification',
+        );
+      }
+      const telebirr = new TelebirrH5Provider();
+      if (!telebirr.verifyCallback(dto.payload, dto.signature)) {
+        throw new UnauthorizedException('Invalid Telebirr webhook signature');
+      }
+
+      // Take the reference and status from the SIGNED payload, never from the
+      // surrounding request: otherwise a valid signature for one payment could
+      // be replayed to mark a different one as paid.
+      const verified = telebirr.extractCallback(dto.payload);
+      if (!verified) {
+        throw new UnauthorizedException('Unrecognised Telebirr callback payload');
+      }
+      if (verified.providerReference !== dto.providerReference) {
+        throw new UnauthorizedException('Webhook reference does not match the signed payload');
+      }
+      if (verified.status !== dto.status) {
+        throw new UnauthorizedException('Webhook status does not match the signed payload');
+      }
+    } else if (dto.signature) {
       if (dto.provider === 'telebirr') {
         const isValid = verifyTelebirrSignature(
           {

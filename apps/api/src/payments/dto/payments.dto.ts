@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsUUID, IsIn } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsIn, IsObject } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class InitializePaymentDto {
@@ -52,4 +52,12 @@ export class PaymentWebhookDto {
   @IsOptional()
   @IsString()
   signature?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Raw provider callback payload. Required in live mode: the signature is verified over the exact signed fields, not a re-constructed subset.',
+  })
+  @IsOptional()
+  @IsObject()
+  payload?: Record<string, unknown>;
 }
