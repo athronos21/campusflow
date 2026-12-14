@@ -30,6 +30,7 @@ export interface PortalShellProps {
   footerTitle: string;
   footerSubtitle: string;
   footerIcon: React.ReactNode;
+  header?: React.ReactNode;
 }
 
 export function PortalShell({
@@ -41,6 +42,7 @@ export function PortalShell({
   footerTitle,
   footerSubtitle,
   footerIcon,
+  header,
 }: PortalShellProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -148,6 +150,7 @@ export function PortalShell({
 
       {/* Main Content */}
       <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-6xl w-full">
+        {header && <div className="mb-6">{header}</div>}
         {children}
       </main>
 

@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/auth-context';
 import { apiClient } from '@/lib/api-client';
 import { getPrimaryRoleLabel, hasStudentAccess } from '@/lib/roles';
 import { formatETB } from '@/lib/utils';
+import { WalletTopupDialog } from '@/components/commerce/wallet-topup-dialog';
 import {
   Mail,
   Phone,
@@ -23,6 +24,7 @@ import {
   LogOut,
   CheckCircle2,
   ArrowRight,
+  Plus,
 } from 'lucide-react';
 
 interface StudentProfileData {
@@ -54,6 +56,11 @@ export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<'id' | 'wallet' | 'security'>('id');
   const [studentProfile, setStudentProfile] = useState<StudentProfileData | null>(null);
   const [wallet, setWallet] = useState<WalletData | null>(null);
+  const [showTopupModal, setShowTopupModal] = useState<boolean>(false);
+
+  const refreshWallet = () => {
+    apiClient<WalletData>('/wallet/me').then(setWallet).catch(() => null);
+  };
 
   useEffect(() => {
     if (user) {
@@ -62,7 +69,7 @@ export default function ProfilePage() {
       } else {
         setStudentProfile(null);
       }
-      apiClient<WalletData>('/wallet/me').then(setWallet).catch(() => null);
+      refreshWallet();
     }
   }, [user]);
 
@@ -265,18 +272,23 @@ export default function ProfilePage() {
                   Tracked strictly in integer Ethiopian Birr minor units (cents).
                 </p>
               </div>
-              <Badge variant="default">Telebirr &bull; CBE Birr</Badge>
+              <Badge variant="default">All Ethiopian Banks &bull; Mobile Money</Badge>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-1.5">
+              <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-2">
                 <span className="text-xs text-muted-foreground">Available Balance</span>
                 <div className="font-mono text-2xl font-black text-foreground tabular-nums">
                   {formatETB(wallet?.balanceMinor ?? 0)}
                 </div>
-                <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Zero student transfer fee
-                </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Ready for instant checkout
+                  </span>
+                  <Button size="sm" onClick={() => setShowTopupModal(true)}>
+                    <Plus className="w-3.5 h-3.5 mr-1" /> Top Up Wallet
+                  </Button>
+                </div>
               </div>
 
               <div className="p-4 rounded-xl bg-muted/40 border border-border flex flex-col justify-between gap-3">
@@ -325,6 +337,12 @@ export default function ProfilePage() {
             </div>
           </Card>
         )}
+
+        <WalletTopupDialog
+          open={showTopupModal}
+          onOpenChange={setShowTopupModal}
+          onSuccess={refreshWallet}
+        />
 
         {/* Tab 3: Security & Privacy */}
         {activeTab === 'security' && (

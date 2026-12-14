@@ -10,18 +10,30 @@ import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { formatETB } from '@/lib/utils';
 import { apiClient } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
-import { resolveMerchantBusinessId, partitionMerchantOrders, type BusinessSummaryRef } from '@/lib/merchant-helpers';
+import { partitionMerchantOrders, type BusinessSummaryRef } from '@/lib/merchant-helpers';
+import { useBusinessContext } from '@/lib/business-context';
 import { ShoppingBag, ArrowRight, Utensils, CheckCircle2, AlertCircle, TrendingUp, Clock, Store } from 'lucide-react';
 
 interface Order {
   id: string;
   status: string;
-  totalMinor: number;
+  totalMinor: number | string;
   createdAt?: string;
+}
+
+interface PaginatedResponse<T> {
+  data: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 export default function MerchantDashboardPage() {
   const { user } = useAuth();
+  const { setBusinesses, selectedBusinessId } = useBusinessContext();
   const [orders, setOrders] = useState<Order[]>([]);
   const [productsCount, setProductsCount] = useState<number>(0);
   const [businessName, setBusinessName] = useState<string>('Campus Shop');
@@ -35,23 +47,30 @@ export default function MerchantDashboardPage() {
         const campuses = await apiClient<{ id: string }[]>('/campuses').catch(() => []);
         const campusId = campuses[0]?.id;
         const bizList = campusId
-          ? await apiClient<(BusinessSummaryRef & { name: string })[]>(`/businesses?campusId=${campusId}`).catch(() => [])
-          : await apiClient<(BusinessSummaryRef & { name: string })[]>('/businesses').catch(() => []);
+          ? await apiClient<(BusinessSummaryRef & { name: string; type: string; status: string; ownerId: string; id: string })[]>(`/businesses?campusId=${campusId}`).catch(() => [])
+          : await apiClient<(BusinessSummaryRef & { name: string; type: string; status: string; ownerId: string; id: string })[]>('/businesses').catch(() => []);
 
-        const resolvedId = resolveMerchantBusinessId(bizList, user?.id);
-        if (!resolvedId) {
+        // Filter to only businesses owned by this merchant
+        const myBusinesses = bizList.filter((b) => b.ownerId === user?.id);
+
+        if (myBusinesses.length === 0) {
           setNoBusiness(true);
           return;
         }
 
-        const matched = bizList.find((b) => b.id === resolvedId);
+        // Set businesses in context
+        setBusinesses(myBusinesses);
+
+        // Use selected business ID or first business
+        const businessId = selectedBusinessId || myBusinesses[0].id;
+        const matched = myBusinesses.find((b) => b.id === businessId);
         if (matched?.name) setBusinessName(matched.name);
 
-        const [ordersData, prodData] = await Promise.all([
-          apiClient<Order[]>(`/orders/business/${resolvedId}`).catch(() => []),
-          apiClient<unknown[]>(`/products?businessId=${resolvedId}`).catch(() => []),
+        const [ordersResponse, prodData] = await Promise.all([
+          apiClient<PaginatedResponse<Order>>(`/orders/business/${businessId}`).catch(() => ({ data: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } })),
+          apiClient<unknown[]>(`/products?businessId=${businessId}`).catch(() => []),
         ]);
-        setOrders(ordersData);
+        setOrders(ordersResponse.data || []);
         setProductsCount(prodData.length);
       } catch (err) {
         console.error('Failed to load merchant metrics:', err);
@@ -60,14 +79,14 @@ export default function MerchantDashboardPage() {
       }
     }
     loadStats();
-  }, [user?.id]);
+  }, [user?.id, selectedBusinessId, setBusinesses]);
 
-  const completedRevenue = orders
+  const completedRevenue = (orders || [])
     .filter((o) => o.status === 'completed' || o.status === 'ready')
-    .reduce((sum, o) => sum + o.totalMinor, 0);
+    .reduce((sum, o) => sum + Number(o.totalMinor || 0), 0);
 
-  const { activeOrders } = partitionMerchantOrders(orders);
-  const completedCount = orders.filter((o) => o.status === 'completed').length;
+  const { activeOrders } = partitionMerchantOrders(orders || []);
+  const completedCount = (orders || []).filter((o) => o.status === 'completed').length;
 
   return (
     <div className="space-y-6">

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/layout/app-shell';
@@ -13,10 +13,10 @@ import { Label } from '@/components/ui/label';
 import { EmptyState } from '@/components/ui/state-views';
 import { useToast } from '@/components/ui/toast';
 import { formatETB } from '@/lib/utils';
-import { resolveMediaUrl } from '@/lib/api-client';
+import { resolveMediaUrl, apiClient } from '@/lib/api-client';
 import { useCart } from '@/lib/cart-context';
 import { useAuth } from '@/lib/auth-context';
-import { apiClient } from '@/lib/api-client';
+import { WalletTopupDialog } from '@/components/commerce/wallet-topup-dialog';
 import {
   ShoppingCart,
   Coffee,
@@ -26,6 +26,7 @@ import {
   Trash2,
   Plus,
   Minus,
+  Wallet,
 } from 'lucide-react';
 
 function CartItemThumb({ imageUrl, name }: { imageUrl?: string | null; name: string }) {
@@ -71,6 +72,18 @@ export default function CartPage() {
   const [specialInstructions, setSpecialInstructions] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [walletBalanceMinor, setWalletBalanceMinor] = useState<string | null>(null);
+  const [showTopupModal, setShowTopupModal] = useState<boolean>(false);
+
+  const estimatedBuyerFeeMinor = Math.floor((totalMinor * 100) / 10000);
+  const estimatedGrandTotalMinor = totalMinor + estimatedBuyerFeeMinor;
+
+  useEffect(() => {
+    if (!user) return;
+    apiClient<{ balanceMinor: string }>('/wallet/me')
+      .then((w) => setWalletBalanceMinor(w.balanceMinor))
+      .catch(() => null);
+  }, [user]);
 
   const handlePlaceOrder = async () => {
     if (items.length === 0 || !businessId || !campusId) return;
@@ -89,7 +102,7 @@ export default function CartPage() {
       setIsSubmitting(true);
       setErrorMsg(null);
 
-      await apiClient('/orders', {
+      const created = await apiClient<{ id: string; totalMinor: string }>('/orders', {
         method: 'POST',
         body: JSON.stringify({
           campusId,
@@ -103,9 +116,29 @@ export default function CartPage() {
       });
 
       clearCart();
+
+      // Immediately settle from CampusFlow Wallet if balance covers total
+      if (walletBalanceMinor !== null && BigInt(walletBalanceMinor) >= BigInt(created.totalMinor)) {
+        try {
+          const paid = await apiClient<{ newBalanceMinor: string }>(`/orders/${created.id}/pay-wallet`, {
+            method: 'POST',
+          });
+          setWalletBalanceMinor(paid.newBalanceMinor);
+          toast({
+            title: 'Order placed & paid from Wallet',
+            description: `Sent to ${businessName || 'campus merchant'}. Remaining balance: ${formatETB(paid.newBalanceMinor)}`,
+            variant: 'success',
+          });
+          router.push('/orders');
+          return;
+        } catch {
+          // Fall through to /orders so user can retry or top up
+        }
+      }
+
       toast({
         title: 'Order submitted',
-        description: `Sent to ${businessName || 'campus merchant'}.`,
+        description: `Sent to ${businessName || 'campus merchant'}. Top up or pay from your Wallet on Orders.`,
         variant: 'success',
       });
       router.push('/orders');
@@ -290,8 +323,8 @@ export default function CartPage() {
                     <span className="font-mono font-bold text-foreground tabular-nums">{formatETB(totalMinor)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
-                    <span>Platform Fee</span>
-                    <span className="font-mono font-bold text-emerald-700">{formatETB(0)}</span>
+                    <span>Platform Fee (1%)</span>
+                    <span className="font-mono font-bold text-foreground tabular-nums">{formatETB(estimatedBuyerFeeMinor)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground">
                     <span>Estimated Prep</span>
@@ -302,13 +335,32 @@ export default function CartPage() {
                 <div className="pt-3 border-t border-border flex justify-between items-baseline">
                   <span className="font-bold text-foreground">Total Amount</span>
                   <span className="font-mono text-2xl font-black text-primary tabular-nums">
-                    {formatETB(totalMinor)}
+                    {formatETB(estimatedGrandTotalMinor)}
                   </span>
                 </div>
 
+                {user && walletBalanceMinor !== null && (
+                  <div className="p-3 rounded-xl border border-primary/20 bg-primary-50/40 flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <Wallet className="w-4 h-4 text-primary shrink-0" />
+                      <div>
+                        <div className="text-muted-foreground">Wallet Balance</div>
+                        <div className="font-mono font-bold text-foreground tabular-nums">
+                          {formatETB(walletBalanceMinor)}
+                        </div>
+                      </div>
+                    </div>
+                    {BigInt(walletBalanceMinor) < BigInt(estimatedGrandTotalMinor) && (
+                      <Button type="button" size="sm" variant="outline" onClick={() => setShowTopupModal(true)}>
+                        <Plus className="w-3.5 h-3.5 mr-1" /> Top Up
+                      </Button>
+                    )}
+                  </div>
+                )}
+
                 <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-950 text-xs leading-relaxed flex items-start gap-2">
                   <Info className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
-                  <span>All amounts are settled in exact integer Ethiopian Birr cents.</span>
+                  <span>Orders are paid directly from your CampusFlow Wallet. Top up from any Ethiopian bank or mobile money.</span>
                 </div>
 
                 <Button
@@ -317,7 +369,11 @@ export default function CartPage() {
                   onClick={handlePlaceOrder}
                   className="w-full font-bold"
                 >
-                  {isSubmitting ? 'Placing Order...' : 'Confirm & Place Order'}
+                  {isSubmitting
+                    ? 'Processing...'
+                    : walletBalanceMinor !== null && BigInt(walletBalanceMinor) >= BigInt(estimatedGrandTotalMinor)
+                    ? 'Pay from Wallet & Place Order'
+                    : 'Place Order & Pay on Orders'}
                 </Button>
               </Card>
 
@@ -330,6 +386,11 @@ export default function CartPage() {
           </div>
         )}
       </div>
+      <WalletTopupDialog
+        open={showTopupModal}
+        onOpenChange={setShowTopupModal}
+        onSuccess={(newBal) => setWalletBalanceMinor(newBal)}
+      />
     </AppShell>
   );
 }

@@ -1,9 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { authClient } from './auth-client';
-import { apiClient } from './api-client';
-import { shouldPreferStoredBackendSession } from './auth-helpers';
+import { apiClient, setUnauthorizedHandler, storeAuthTokens, clearAuthTokens, REFRESH_TOKEN_KEY } from './api-client';
 
 export interface UserSession {
   id: string;
@@ -16,7 +14,7 @@ export interface UserSession {
 interface AuthContextType {
   user: UserSession | null;
   token: string | null;
-  login: (token: string, user: UserSession) => void;
+  login: (token: string, user: UserSession, refreshToken?: string | null) => void;
   logout: () => Promise<void>;
   isLoading: boolean;
 }
@@ -34,14 +32,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const { data: session, isPending: sessionLoading } = authClient.useSession();
+  // Global 401 handler: clear stale auth state when ANY API request returns 401
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setToken(null);
+      setUser(null);
+    });
+  }, []);
 
   useEffect(() => {
     const savedToken = localStorage.getItem('campusflow_token');
     const savedUser = localStorage.getItem('campusflow_user');
 
-    // Preserve backend /auth/login session (with campus_admin / merchant roles) over stale Better Auth cookies
-    if (shouldPreferStoredBackendSession(savedToken, savedUser) && savedToken && savedUser) {
+    // Use backend /auth/login session (with campus_admin / merchant roles)
+    if (savedToken && savedUser) {
       try {
         const parsedUser = JSON.parse(savedUser) as UserSession;
         setToken(savedToken);
@@ -69,57 +73,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               localStorage.setItem('campusflow_user', JSON.stringify(updated));
             }
           })
-          .catch(() => null);
+          .catch((err) => {
+            // Token is invalid/expired — clear the stale session so the UI
+            // correctly shows the unauthenticated state instead of silently
+            // failing every subsequent API call with 401.
+            if ((err as { status?: number }).status === 401) {
+              setToken(null);
+              setUser(null);
+              localStorage.removeItem('campusflow_token');
+              localStorage.removeItem('campusflow_user');
+            }
+          });
         return;
       } catch (e) {
         console.error('Failed to parse saved user', e);
       }
     }
 
-    if (session?.user) {
-      setUser({
-        id: session.user.id,
-        displayName: session.user.name || 'Student User',
-        email: session.user.email || null,
-        phone: (session.user as { phone?: string }).phone || null,
-        roles: ['student'],
-      });
-      setToken(session.session?.token || 'better-auth-session');
-      setIsLoading(false);
-      return;
-    }
+    setToken(null);
+    setUser(null);
+    setIsLoading(false);
+  }, []);
 
-    if (savedToken && savedUser) {
-      try {
-        setToken(savedToken);
-        setUser(JSON.parse(savedUser));
-      } catch (e) {
-        console.error('Failed to parse saved user', e);
-      }
-    } else {
-      setToken(null);
-      setUser(null);
-    }
-    setIsLoading(sessionLoading);
-  }, [session, sessionLoading]);
-
-  const login = (newToken: string, newUser: UserSession) => {
+  const login = (newToken: string, newUser: UserSession, refreshToken?: string | null) => {
     setToken(newToken);
     setUser(newUser);
-    localStorage.setItem('campusflow_token', newToken);
+    storeAuthTokens(newToken, refreshToken);
     localStorage.setItem('campusflow_user', JSON.stringify(newUser));
   };
 
   const logout = async () => {
-    try {
-      await authClient.signOut();
-    } catch {
-      // Ignore client signout errors if local only
+    // Best-effort server-side revocation before clearing local state.
+    if (typeof window !== 'undefined') {
+      const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+      if (refreshToken) {
+        apiClient('/auth/logout', {
+          method: 'POST',
+          body: JSON.stringify({ refreshToken }),
+        }).catch(() => null);
+      }
     }
     setToken(null);
     setUser(null);
-    localStorage.removeItem('campusflow_token');
-    localStorage.removeItem('campusflow_user');
+    clearAuthTokens();
   };
 
   return (

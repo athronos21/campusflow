@@ -8,6 +8,8 @@ import { PortalShell } from '@/components/layout/portal-shell';
 import { AccessGateCard, LoadingState } from '@/components/ui/state-views';
 import { useAuth } from '@/lib/auth-context';
 import { hasMerchantAccess } from '@/lib/roles';
+import { BusinessProvider } from '@/lib/business-context';
+import { BusinessSwitcher } from '@/components/commerce/business-switcher';
 
 export default function MerchantPortalLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -41,20 +43,23 @@ export default function MerchantPortalLayout({ children }: { children: React.Rea
   }
 
   return (
-    <PortalShell
-      portalLabel="Merchant navigation"
-      portalBadge="MERCHANT"
-      railClassName="bg-[#0F1F16]"
-      navItems={[
-        { href: '/merchant/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
-        { href: '/merchant/orders', label: 'Live Order Queue', icon: <ShoppingBag className="w-4 h-4" /> },
-        { href: '/merchant/menu', label: 'Menu & Catalog', icon: <UtensilsCrossed className="w-4 h-4" /> },
-      ]}
-      footerTitle={user.displayName}
-      footerSubtitle="Verified Campus Merchant Portal"
-      footerIcon={<Store className="w-4 h-4 text-emerald-400 shrink-0" />}
-    >
-      {children}
-    </PortalShell>
+    <BusinessProvider>
+      <PortalShell
+        portalLabel="Merchant navigation"
+        portalBadge="MERCHANT"
+        railClassName="bg-[#0F1F16]"
+        navItems={[
+          { href: '/merchant/dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+          { href: '/merchant/orders', label: 'Live Order Queue', icon: <ShoppingBag className="w-4 h-4" /> },
+          { href: '/merchant/menu', label: 'Menu & Catalog', icon: <UtensilsCrossed className="w-4 h-4" /> },
+        ]}
+        footerTitle={user.displayName}
+        footerSubtitle="Verified Campus Merchant Portal"
+        footerIcon={<Store className="w-4 h-4 text-emerald-400 shrink-0" />}
+        header={<BusinessSwitcher />}
+      >
+        {children}
+      </PortalShell>
+    </BusinessProvider>
   );
 }

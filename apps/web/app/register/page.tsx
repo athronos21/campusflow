@@ -24,6 +24,7 @@ import { ShieldCheck, UserPlus, AlertCircle, ArrowLeft, CheckCircle2 } from 'luc
 
 interface ApiRegisterResponse {
   accessToken: string;
+  refreshToken: string;
   user: {
     id: string;
     displayName: string;
@@ -93,7 +94,7 @@ export default function RegisterPage() {
           email: data.user.email,
           phone: data.user.phone,
           roles,
-        });
+        }, data.refreshToken);
 
         toast({
           title: 'Account created',

@@ -15,12 +15,14 @@ export const auth = betterAuth({
     provider: 'postgresql',
   }),
   emailAndPassword: {
-    enabled: true,
+    enabled: false, // Disable Better Auth email/password - use API JWT auth instead
   },
   user: {
     modelName: 'user',
     fields: {
       name: 'displayName',
+      email: 'email',
+      emailVerified: 'emailVerified',
     },
     additionalFields: {
       phone: {

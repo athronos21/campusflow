@@ -15,9 +15,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/lib/auth-context';
-import { authClient } from '@/lib/auth-client';
 import { apiClient } from '@/lib/api-client';
-import { resolveLoginRedirect, shouldFallbackToBetterAuth } from '@/lib/auth-helpers';
+import { resolveLoginRedirect } from '@/lib/auth-helpers';
 import { useToast } from '@/components/ui/toast';
 import {
   ShieldCheck,
@@ -28,10 +27,12 @@ import {
   Shield,
   ArrowLeft,
   CheckCircle2,
+  Car,
 } from 'lucide-react';
 
 interface ApiLoginResponse {
   accessToken: string;
+  refreshToken: string;
   user: {
     id: string;
     displayName: string;
@@ -64,58 +65,26 @@ export default function LoginPage() {
       setLoading(true);
       setError(null);
 
-      // Try backend /auth/login first so campus_admin / merchant memberships are preserved accurately
-      try {
-        const data = await apiClient<ApiLoginResponse>('/auth/login', {
-          method: 'POST',
-          body: JSON.stringify({ identifier, password }),
-        });
-
-        await authClient.signOut().catch(() => null);
-        const roles = data.user.memberships?.map((m) => m.role) || ['student'];
-        login(data.accessToken, {
-          id: data.user.id,
-          displayName: data.user.displayName,
-          email: data.user.email,
-          phone: data.user.phone,
-          roles,
-        });
-
-        toast({
-          title: `Welcome back, ${data.user.displayName}`,
-          variant: 'success',
-        });
-        router.push(resolveDestination(roles));
-        return;
-      } catch (apiErr) {
-        if (!identifier.includes('@') || !shouldFallbackToBetterAuth(apiErr)) {
-          throw apiErr;
-        }
-      }
-
-      const res = await authClient.signIn.email({
-        email: identifier,
-        password,
+      // Use backend /auth/login for all authentication
+      const data = await apiClient<ApiLoginResponse>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ identifier, password }),
       });
 
-      if (res?.data?.user) {
-        const fallbackRoles = ['student'];
-        login(res.data.token || 'better-auth-session', {
-          id: res.data.user.id,
-          displayName: res.data.user.name || 'Campus Student',
-          email: res.data.user.email || null,
-          phone: (res.data.user as { phone?: string }).phone || null,
-          roles: fallbackRoles,
-        });
-        toast({
-          title: `Welcome back, ${res.data.user.name || 'Campus Student'}`,
-          variant: 'success',
-        });
-        router.push(resolveDestination(fallbackRoles));
-        return;
-      }
+      const roles = data.user.memberships?.map((m) => m.role) || ['student'];
+      login(data.accessToken, {
+        id: data.user.id,
+        displayName: data.user.displayName,
+        email: data.user.email,
+        phone: data.user.phone,
+        roles,
+      }, data.refreshToken);
 
-      throw new Error('Invalid campus credentials');
+      toast({
+        title: `Welcome back, ${data.user.displayName}`,
+        variant: 'success',
+      });
+      router.push(resolveDestination(roles));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Login failed';
       setError(msg);
@@ -249,32 +218,98 @@ export default function LoginPage() {
                 <div className="text-[11px] font-semibold text-muted-foreground">
                   Pilot Quick-Fill (Password: <span className="font-mono text-foreground">password123</span>)
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => prefillAccount('student@haramaya.edu.et')}
-                    className="min-h-[40px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-2 py-1.5 text-xs font-semibold text-foreground flex items-center justify-center gap-1.5 transition-colors"
-                  >
-                    <GraduationCap className="h-3.5 w-3.5 text-primary" />
-                    Student
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => prefillAccount('merchant@haramayacafe.et')}
-                    className="min-h-[40px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-2 py-1.5 text-xs font-semibold text-foreground flex items-center justify-center gap-1.5 transition-colors"
-                  >
-                    <Store className="h-3.5 w-3.5 text-secondary" />
-                    Merchant
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => prefillAccount('admin@campusflow.et')}
-                    className="min-h-[40px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-2 py-1.5 text-xs font-semibold text-foreground flex items-center justify-center gap-1.5 transition-colors"
-                  >
-                    <Shield className="h-3.5 w-3.5 text-emerald-700" />
-                    Admin
-                  </button>
-                </div>
+                <ul className="space-y-1.5">
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => prefillAccount('student@haramaya.edu.et')}
+                      className="w-full min-h-[36px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-2 transition-colors text-left"
+                    >
+                      <GraduationCap className="h-3.5 w-3.5 text-primary shrink-0" />
+                      <span>Student (Tigist Haile)</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => prefillAccount('merchant@haramayacafe.et')}
+                      className="w-full min-h-[36px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-2 transition-colors text-left"
+                    >
+                      <Store className="h-3.5 w-3.5 text-secondary shrink-0" />
+                      <span>Merchant - Multi-Business (Abebe)</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => prefillAccount('supermarket@haramaya.et')}
+                      className="w-full min-h-[36px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-2 transition-colors text-left"
+                    >
+                      <Store className="h-3.5 w-3.5 text-secondary shrink-0" />
+                      <span>Merchant - Supermarket (Kebede)</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => prefillAccount('laundry@haramaya.et')}
+                      className="w-full min-h-[36px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-2 transition-colors text-left"
+                    >
+                      <Store className="h-3.5 w-3.5 text-secondary shrink-0" />
+                      <span>Merchant - Laundry (Zelalem)</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => prefillAccount('gym@haramaya.et')}
+                      className="w-full min-h-[36px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-2 transition-colors text-left"
+                    >
+                      <Store className="h-3.5 w-3.5 text-secondary shrink-0" />
+                      <span>Merchant - Gym (Dawit)</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => prefillAccount('barbershop@haramaya.et')}
+                      className="w-full min-h-[36px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-2 transition-colors text-left"
+                    >
+                      <Store className="h-3.5 w-3.5 text-secondary shrink-0" />
+                      <span>Merchant - Barbershop (Yohannes)</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => prefillAccount('salon@haramaya.et')}
+                      className="w-full min-h-[36px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-2 transition-colors text-left"
+                    >
+                      <Store className="h-3.5 w-3.5 text-secondary shrink-0" />
+                      <span>Merchant - Salon (Selam)</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => prefillAccount('driver@campusflow.et')}
+                      className="w-full min-h-[36px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-2 transition-colors text-left"
+                    >
+                      <Car className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                      <span>Driver (Mulualem Tesfaye)</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => prefillAccount('admin@campusflow.et')}
+                      className="w-full min-h-[36px] rounded-lg border border-border bg-muted/60 hover:bg-accent px-3 py-2 text-xs font-semibold text-foreground flex items-center gap-2 transition-colors text-left"
+                    >
+                      <Shield className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                      <span>Admin (System Admin)</span>
+                    </button>
+                  </li>
+                </ul>
               </div>
             </CardContent>
 

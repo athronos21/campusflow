@@ -125,7 +125,7 @@ export default function ShopDetailPage() {
       setIsSubmitting(true);
       setOrderError(null);
 
-      await apiClient('/orders', {
+      const created = await apiClient<{ id: string; totalMinor: string }>('/orders', {
         method: 'POST',
         body: JSON.stringify({
           campusId: business.campusId,
@@ -138,12 +138,26 @@ export default function ShopDetailPage() {
       });
 
       clearCart();
-      toast({
-        title: 'Order placed',
-        description: `Sent to ${business.name}. Track preparation live on My Orders.`,
-        variant: 'success',
-      });
-      router.push('/orders');
+
+      try {
+        const paid = await apiClient<{ newBalanceMinor: string }>(`/orders/${created.id}/pay-wallet`, {
+          method: 'POST',
+        });
+        toast({
+          title: 'Order placed & paid from Wallet',
+          description: `Sent to ${business.name}. Remaining balance: ${formatETB(paid.newBalanceMinor)}`,
+          variant: 'success',
+        });
+        router.push('/orders');
+        return;
+      } catch {
+        toast({
+          title: 'Order placed',
+          description: `Sent to ${business.name}. Top up or pay from your Wallet on My Orders.`,
+          variant: 'success',
+        });
+        router.push('/orders');
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error creating order';
       setOrderError(msg);

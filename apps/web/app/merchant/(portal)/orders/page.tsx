@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { LoadingState, EmptyState } from '@/components/ui/state-views';
 import { OrderStatusBadge } from '@/components/commerce/order-status-badge';
@@ -13,16 +14,16 @@ import { formatETB } from '@/lib/utils';
 import { apiClient, API_BASE_URL } from '@/lib/api-client';
 import { useAuth } from '@/lib/auth-context';
 import {
-  resolveMerchantBusinessId,
   partitionMerchantOrders,
   type BusinessSummaryRef,
 } from '@/lib/merchant-helpers';
-import { Bell, RefreshCw, Volume2, VolumeX, CheckCircle, Clock, User, Phone, X } from 'lucide-react';
+import { useBusinessContext } from '@/lib/business-context';
+import { Bell, RefreshCw, Volume2, VolumeX, CheckCircle, Clock, User, Phone, X, QrCode } from 'lucide-react';
 
 interface OrderItem {
   id: string;
   productName: string;
-  unitPriceMinor: number;
+  unitPriceMinor: number | string;
   quantity: number;
 }
 
@@ -31,22 +32,35 @@ interface Order {
   customer?: { displayName: string; email: string | null; phone: string | null };
   status: string;
   paymentStatus: string;
-  totalMinor: number;
+  totalMinor: number | string;
   createdAt: string;
   items: OrderItem[];
+}
+
+interface PaginatedResponse<T> {
+  data: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 export default function MerchantOrdersQueuePage() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { selectedBusinessId, setBusinesses } = useBusinessContext();
 
-  const [businessId, setBusinessId] = useState<string | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [newOrderAlert, setNewOrderAlert] = useState<boolean>(false);
   const [audioEnabled, setAudioEnabled] = useState<boolean>(true);
   const [rejectOrderId, setRejectOrderId] = useState<string | null>(null);
+  const [pickupCode, setPickupCode] = useState<string>('');
+  const [verifyingPickup, setVerifyingPickup] = useState<boolean>(false);
+  const [verifiedPickupOrder, setVerifiedPickupOrder] = useState<Order | null>(null);
 
   const playChime = useCallback(() => {
     if (!audioEnabled) return;
@@ -75,62 +89,108 @@ export default function MerchantOrdersQueuePage() {
       const campuses = await apiClient<{ id: string }[]>('/campuses').catch(() => []);
       const campusId = campuses[0]?.id;
       const bizList = campusId
-        ? await apiClient<BusinessSummaryRef[]>(`/businesses?campusId=${campusId}`).catch(() => [])
-        : await apiClient<BusinessSummaryRef[]>('/businesses').catch(() => []);
+        ? await apiClient<(BusinessSummaryRef & { name: string; type: string; status: string; ownerId: string; id: string })[]>(`/businesses?campusId=${campusId}`).catch(() => [])
+        : await apiClient<(BusinessSummaryRef & { name: string; type: string; status: string; ownerId: string; id: string })[]>('/businesses').catch(() => []);
       if (!active) return;
-      const resolved = resolveMerchantBusinessId(bizList, user?.id);
-      setBusinessId(resolved);
-      if (!resolved) setIsLoading(false);
+
+      // Filter to only businesses owned by this merchant
+      const myBusinesses = bizList.filter((b) => b.ownerId === user?.id);
+      setBusinesses(myBusinesses);
+
+      if (!selectedBusinessId && myBusinesses.length > 0) {
+        // First load, no business selected yet - will be auto-selected by context
+        setIsLoading(false);
+      }
     }
     initBusiness();
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user?.id, selectedBusinessId, setBusinesses]);
 
   const fetchOrders = useCallback(async () => {
-    if (!businessId) return;
+    if (!selectedBusinessId) return;
     try {
       setIsLoading(true);
-      const data = await apiClient<Order[]>(`/orders/business/${businessId}`);
-      setOrders(data);
+      const response = await apiClient<PaginatedResponse<Order>>(`/orders/business/${selectedBusinessId}`);
+      setOrders(response.data || []);
     } catch (err) {
       console.error('Failed to load merchant orders:', err);
     } finally {
       setIsLoading(false);
     }
-  }, [businessId]);
+  }, [selectedBusinessId]);
 
   useEffect(() => {
-    if (!businessId) return;
+    if (!selectedBusinessId) return;
     fetchOrders();
 
-    let eventSource: EventSource | null = null;
-    try {
-      eventSource = new EventSource(`${API_BASE_URL}/orders/stream?businessId=${businessId}`);
-      eventSource.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data);
-          if (payload.type === 'order_created') {
-            playChime();
-            setNewOrderAlert(true);
-            window.setTimeout(() => setNewOrderAlert(false), 6000);
+    // Native EventSource cannot send an Authorization header, so the old
+    // implementation always received 401 and the "live" queue was really just
+    // the 6s poll below. Stream via fetch so the bearer token is sent.
+    const controller = new AbortController();
+    const token =
+      typeof window !== 'undefined' ? window.localStorage.getItem('campusflow_token') : null;
+
+    const connect = async () => {
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/orders/stream?businessId=${encodeURIComponent(selectedBusinessId)}`,
+          {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+            signal: controller.signal,
+          },
+        );
+        if (!response.ok || !response.body) return;
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          let boundary = buffer.indexOf('\n\n');
+          while (boundary >= 0) {
+            const chunk = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            boundary = buffer.indexOf('\n\n');
+
+            const data = chunk
+              .split('\n')
+              .filter((line) => line.startsWith('data:'))
+              .map((line) => line.slice(5).trim())
+              .join('\n');
+            if (!data) continue;
+
+            try {
+              const payload = JSON.parse(data);
+              if (payload.type === 'order_created') {
+                playChime();
+                setNewOrderAlert(true);
+                window.setTimeout(() => setNewOrderAlert(false), 6000);
+              }
+              fetchOrders();
+            } catch (e) {
+              console.error('SSE parse error:', e);
+            }
           }
-          fetchOrders();
-        } catch (e) {
-          console.error('SSE parse error:', e);
         }
-      };
-    } catch {
-      // Fallback polling
-    }
+      } catch {
+        // Network error or aborted stream: the polling interval still updates.
+      }
+    };
+
+    connect();
 
     const interval = window.setInterval(fetchOrders, 6000);
     return () => {
       window.clearInterval(interval);
-      if (eventSource) eventSource.close();
+      controller.abort();
     };
-  }, [businessId, fetchOrders, playChime]);
+  }, [selectedBusinessId, fetchOrders, playChime]);
 
   const handleUpdateStatus = async (orderId: string, status: string) => {
     try {
@@ -153,6 +213,37 @@ export default function MerchantOrdersQueuePage() {
     } finally {
       setUpdatingId(null);
       setRejectOrderId(null);
+    }
+  };
+
+  const handleVerifyPickupCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedBusinessId || !pickupCode.trim()) return;
+    try {
+      setVerifyingPickup(true);
+      const res = await apiClient<{ verified: boolean; order: Order }>('/orders/verify-pickup', {
+        method: 'POST',
+        body: JSON.stringify({
+          businessId: selectedBusinessId,
+          code: pickupCode.trim(),
+        }),
+      });
+      setVerifiedPickupOrder(res.order);
+      setPickupCode('');
+      toast({
+        title: 'Pickup verified & completed',
+        description: `Hand over items to ${res.order.customer?.displayName || 'Customer'}.`,
+        variant: 'success',
+      });
+      await fetchOrders();
+    } catch (err: unknown) {
+      toast({
+        title: 'Pickup verification failed',
+        description: err instanceof Error ? err.message : 'Invalid or unpaid pickup code',
+        variant: 'error',
+      });
+    } finally {
+      setVerifyingPickup(false);
     }
   };
 
@@ -186,12 +277,55 @@ export default function MerchantOrdersQueuePage() {
                 </>
               )}
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={fetchOrders} disabled={!businessId}>
+            <Button type="button" variant="outline" size="sm" onClick={fetchOrders} disabled={!selectedBusinessId}>
               <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh
             </Button>
           </div>
         }
       />
+
+      {selectedBusinessId && (
+        <Card className="p-4 border-primary/25 bg-primary-50/30 space-y-3">
+          <form onSubmit={handleVerifyPickupCode} className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="flex items-center gap-2 shrink-0">
+              <QrCode className="w-4 h-4 text-primary" />
+              <span className="text-xs font-bold text-foreground">In-Person Pickup Verification</span>
+            </div>
+            <div className="flex-1 flex gap-2">
+              <Input
+                type="text"
+                placeholder="Enter customer code (e.g. ORD-1A2B3C4D) or scan QR"
+                value={pickupCode}
+                onChange={(e) => setPickupCode(e.target.value)}
+                className="bg-card font-mono text-xs"
+              />
+              <Button type="submit" size="sm" disabled={verifyingPickup || !pickupCode.trim()}>
+                {verifyingPickup ? 'Checking...' : 'Verify & Handover'}
+              </Button>
+            </div>
+          </form>
+
+          {verifiedPickupOrder && (
+            <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-emerald-700 shrink-0" />
+                <span>
+                  <span className="font-bold">PAID &amp; VERIFIED:</span>{' '}
+                  {verifiedPickupOrder.customer?.displayName || 'Student'} &mdash;{' '}
+                  {verifiedPickupOrder.items.map((i) => `${i.quantity}x ${i.productName}`).join(', ')}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVerifiedPickupOrder(null)}
+                className="text-emerald-700 hover:underline font-semibold"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+        </Card>
+      )}
 
       {newOrderAlert && (
         <div className="p-4 bg-primary text-primary-foreground rounded-xl flex items-center justify-between gap-3">
@@ -286,7 +420,7 @@ export default function MerchantOrdersQueuePage() {
                                 {item.productName}
                               </span>
                               <span className="text-foreground font-mono font-bold tabular-nums">
-                                {formatETB(item.unitPriceMinor * item.quantity)}
+                                {formatETB(Number(item.unitPriceMinor) * item.quantity)}
                               </span>
                             </div>
                           ))}

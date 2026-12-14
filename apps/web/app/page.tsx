@@ -120,13 +120,11 @@ export default function HomePage() {
     async function loadPulse() {
       setIsLoading(true);
       try {
-        const [campusesRes, tripsRes, bizRes, productsRes, usersRes, ordersRes] = await Promise.allSettled([
+        const [campusesRes, tripsRes, bizRes, productsRes] = await Promise.allSettled([
           apiClient<{ id: string }[]>('/campuses'),
           apiClient<TripSummary[]>('/transport/trips'),
           apiClient<BusinessSummary[]>('/businesses'),
           apiClient<ProductSummary[]>('/products'),
-          apiClient<{ id: string; roles: string[] }[]>('/users'),
-          apiClient<{ id: string }[]>('/orders'),
         ]);
 
         if (!active) return;
@@ -148,15 +146,11 @@ export default function HomePage() {
 
         // Calculate stats from real data
         const merchantCount = bizRes.status === 'fulfilled' ? bizRes.value.length : 0;
-        const studentCount = usersRes.status === 'fulfilled'
-          ? usersRes.value.filter(u => u.roles.includes('student')).length
-          : 0;
-        const orderCount = ordersRes.status === 'fulfilled' ? ordersRes.value.length : 0;
 
         setStats({
           merchants: merchantCount,
-          students: studentCount,
-          orders: orderCount,
+          students: 0,
+          orders: 0,
         });
 
         if (campusesRes.status === 'fulfilled' && campusesRes.value.length > 0) {
