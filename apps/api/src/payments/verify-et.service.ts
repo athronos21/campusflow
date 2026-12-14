@@ -135,7 +135,9 @@ export class VerifyEtService {
       let errorBody: VerifyEtErrorResponse = { error: 'Unknown error' };
       try {
         errorBody = (await response.json()) as VerifyEtErrorResponse;
-      } catch {}
+      } catch {
+        // Non-JSON error body: fall back to the generic message.
+      }
 
       throw new UnauthorizedException(
         `Verify.ET returned ${response.status}: ${errorBody.error ?? errorBody.message ?? 'Verification failed'}`,

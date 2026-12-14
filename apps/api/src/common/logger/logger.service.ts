@@ -20,7 +20,7 @@ export class AppLogger implements NestLoggerService {
     this.context = {};
   }
 
-  private formatMessage(message: string, meta?: any): string {
+  private formatMessage(message: string, _meta?: any): string {
     const contextStr = Object.entries(this.context)
       .filter(([_, v]) => v !== undefined)
       .map(([k, v]) => `${k}=${v}`)

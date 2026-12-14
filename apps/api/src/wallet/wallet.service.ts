@@ -10,6 +10,7 @@ import {
   VerifyEtService,
   PROVIDER_TO_BANK_MAP,
 } from '../payments/verify-et.service';
+import { writeAudit } from '../common/audit/audit';
 
 @Injectable()
 export class WalletService {
@@ -106,7 +107,7 @@ export class WalletService {
 
       // 2. Resolve recipient wallet
       // Can match phone number, student ID number, or user ID
-      let recipientUser = await tx.user.findFirst({
+      const recipientUser = await tx.user.findFirst({
         where: {
           OR: [
             { phone: dto.recipientIdentifier },
@@ -209,6 +210,18 @@ export class WalletService {
         },
       });
 
+      await writeAudit(
+        tx,
+        {
+          actorId: senderUserId,
+          campusId: senderWallet.campusId,
+          action: 'wallet.transfer',
+          entityType: 'WalletTransaction',
+          entityId: transaction.id,
+        },
+        { throwOnError: true },
+      );
+
       return {
         success: true,
         referenceNumber: transaction.referenceNumber,
@@ -235,7 +248,7 @@ export class WalletService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      let wallet = await tx.wallet.findUnique({
+      const wallet = await tx.wallet.findUnique({
         where: { userId },
       });
       if (!wallet) {
@@ -341,6 +354,18 @@ export class WalletService {
           },
         },
       });
+
+      await writeAudit(
+        tx,
+        {
+          actorId: userId,
+          campusId: wallet.campusId,
+          action: 'wallet.admin_topup',
+          entityType: 'WalletTransaction',
+          entityId: transaction.id,
+        },
+        { throwOnError: true },
+      );
 
       return {
         success: true,
@@ -491,6 +516,18 @@ export class WalletService {
           balanceAfter: newBalance,
         },
       });
+
+      await writeAudit(
+        tx,
+        {
+          actorId: userId,
+          campusId: wallet.campusId,
+          action: 'wallet.topup_verified',
+          entityType: 'WalletTransaction',
+          entityId: txRecord.id,
+        },
+        { throwOnError: true },
+      );
 
       return {
         success: true,
@@ -697,6 +734,18 @@ export class WalletService {
         },
       });
 
+      await writeAudit(
+        tx,
+        {
+          actorId: userId,
+          campusId: order.campusId,
+          action: 'wallet.order_payment',
+          entityType: 'Order',
+          entityId: order.id,
+        },
+        { throwOnError: true },
+      );
+
       return {
         success: true,
         orderId: order.id,
@@ -717,7 +766,7 @@ export class WalletService {
    * ("wallet") payments can be reversed here; gateway payments are held by the
    * provider and must be refunded there first.
    */
-  async refundOrderPaymentInTx(tx: any, order: any): Promise<{ referenceNumber: string; refundedMinor: bigint }> {
+  async refundOrderPaymentInTx(tx: any, order: any, actorId?: string): Promise<{ referenceNumber: string; refundedMinor: bigint }> {
     if (order.paymentStatus !== 'paid') {
       throw new BadRequestException('Order is not paid; nothing to refund');
     }
@@ -837,6 +886,18 @@ export class WalletService {
       where: { orderId: order.id, status: 'paid' },
       data: { status: 'refunded' },
     });
+
+    await writeAudit(
+      tx,
+      {
+        actorId: actorId ?? null,
+        campusId: order.campusId,
+        action: 'wallet.refund',
+        entityType: 'Order',
+        entityId: order.id,
+      },
+      { throwOnError: true },
+    );
 
     return { referenceNumber, refundedMinor: totalRefund };
   }

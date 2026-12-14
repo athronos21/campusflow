@@ -4,6 +4,7 @@ import { BusinessesService } from './businesses.service';
 import { BusinessQuerySchema, CreateBusinessSchema } from '@campusflow/contracts';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser, AuthenticatedUser } from '../common/decorators/current-user.decorator';
+import { assertCampusAccess } from '../common/authz/campus-access';
 
 @ApiTags('Businesses & Directory')
 @Controller('businesses')
@@ -38,6 +39,7 @@ export class BusinessesController {
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.issues.map((i) => i.message).join('; '));
     }
+    assertCampusAccess(user, parsed.data.campusId);
     return this.businessesService.register(user.id, parsed.data);
   }
 }

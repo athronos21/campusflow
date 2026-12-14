@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, ConflictException }
 import { PrismaService } from '../prisma/prisma.service';
 import { SearchTripsQueryDto, CreateTicketReservationDto, RegisterDriverDto, CreateDriverTripDto } from './dto/transport.dto';
 import { randomBytes } from 'crypto';
+import { writeAudit } from '../common/audit/audit';
 
 @Injectable()
 export class TransportService {
@@ -176,6 +177,18 @@ export class TransportService {
         throw new BadRequestException('No seats remaining on this trip');
       }
 
+      await writeAudit(
+        tx,
+        {
+          actorId: userId,
+          campusId: trip.route?.campusId ?? null,
+          action: 'transport.reserve',
+          entityType: 'TicketReservation',
+          entityId: reservation.id,
+        },
+        { throwOnError: true },
+      );
+
       return {
         ...reservation,
         amountMinor: reservation.amountMinor.toString(),
@@ -258,6 +271,18 @@ export class TransportService {
           availableSeats: { increment: 1 },
         },
       });
+
+      await writeAudit(
+        tx,
+        {
+          actorId: userId,
+          campusId: trip.route?.campusId ?? null,
+          action: 'transport.cancel',
+          entityType: 'TicketReservation',
+          entityId: reservationId,
+        },
+        { throwOnError: true },
+      );
 
       return {
         ...updated,

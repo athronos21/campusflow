@@ -3,8 +3,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto, LoginDto } from '@campusflow/contracts';
 import { CampusRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { signAccessToken, verifyAccessToken } from '../common/auth-token';
+import { signAccessToken } from '../common/auth-token';
 import { randomBytes, createHash } from 'crypto';
+import { writeAudit } from '../common/audit/audit';
 
 /**
  * Refresh tokens are bearer credentials. Store only a hash so a database leak
@@ -94,6 +95,14 @@ export class AuthService {
       },
     });
 
+    await writeAudit(this.prisma, {
+      actorId: user.id,
+      campusId: dto.campusId,
+      action: 'auth.register',
+      entityType: 'User',
+      entityId: user.id,
+    });
+
     return {
       accessToken,
       refreshToken,
@@ -147,6 +156,14 @@ export class AuthService {
         userId: user.id,
         expiresAt: refreshTokenExpiry,
       },
+    });
+
+    await writeAudit(this.prisma, {
+      actorId: user.id,
+      campusId: user.memberships[0]?.campusId ?? null,
+      action: 'auth.login',
+      entityType: 'User',
+      entityId: user.id,
     });
 
     return {
@@ -247,10 +264,23 @@ export class AuthService {
   }
 
   async logout(refreshToken: string) {
+    const tokenHash = hashRefreshToken(refreshToken);
+    const stored = await this.prisma.refreshToken.findUnique({
+      where: { token: tokenHash },
+      select: { userId: true },
+    });
+
     // Revoke the refresh token (stored hashed)
     await this.prisma.refreshToken.updateMany({
-      where: { token: hashRefreshToken(refreshToken) },
+      where: { token: tokenHash },
       data: { revokedAt: new Date() },
+    });
+
+    await writeAudit(this.prisma, {
+      actorId: stored?.userId ?? null,
+      action: 'auth.logout',
+      entityType: 'RefreshToken',
+      entityId: null,
     });
 
     return { success: true, message: 'Logged out successfully' };

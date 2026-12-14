@@ -38,6 +38,13 @@ COPY --from=builder /app/packages/contracts/dist ./packages/contracts/dist
 COPY --from=builder /app/packages/contracts/package.json ./packages/contracts/package.json
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 
+# Writable upload dir + non-root runtime user.
+RUN mkdir -p /app/uploads && chown -R node:node /app
+USER node
+
 EXPOSE 4000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:4000/api/v1/health > /dev/null || exit 1
 
 CMD ["node", "apps/api/dist/main.js"]

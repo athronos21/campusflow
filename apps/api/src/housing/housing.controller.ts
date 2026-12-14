@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { HousingService } from './housing.service';
 import { CreateHousingListingDto, RequestHousingViewingDto } from './dto/housing.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { assertCampusAccess } from '../common/authz/campus-access';
 
 @ApiTags('Housing & Accommodation')
 @Controller('housing')
@@ -26,6 +27,7 @@ export class HousingController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new housing listing (Landlord / Verified Owner)' })
   createListing(@Request() req: any, @Body() dto: CreateHousingListingDto) {
+    assertCampusAccess(req.user, dto.campusId);
     return this.housingService.createListing(req.user.id, dto);
   }
 

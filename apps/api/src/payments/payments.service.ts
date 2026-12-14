@@ -3,7 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { InitializePaymentDto, PaymentWebhookDto } from './dto/payments.dto';
 import { randomBytes } from 'crypto';
 import { generateTelebirrSignature, verifyTelebirrSignature, verifyCbeBirrSignature } from './gateway-crypto';
-import { VerifyEtService, PROVIDER_TO_BANK_MAP } from './verify-et.service';
+import { VerifyEtService } from './verify-et.service';
+import { writeAudit } from '../common/audit/audit';
 
 /**
  * Gateway secrets must never silently fall back to the public development
@@ -37,10 +38,8 @@ export class PaymentsService {
 
     let amountMinor: bigint;
     let currency = 'ETB';
-    let targetType: 'order' | 'reservation';
 
     if (dto.orderId) {
-      targetType = 'order';
       const order = await this.prisma.order.findUnique({
         where: { id: dto.orderId },
       });
@@ -50,7 +49,6 @@ export class PaymentsService {
       amountMinor = order.totalMinor;
       currency = order.currency;
     } else {
-      targetType = 'reservation';
       const reservation = await this.prisma.ticketReservation.findUnique({
         where: { id: dto.reservationId },
       });
@@ -338,6 +336,14 @@ export class PaymentsService {
         }
 
         return updatedPayment;
+      });
+
+      await writeAudit(this.prisma, {
+        actorId: null,
+        campusId: null,
+        action: 'payment.paid',
+        entityType: 'Payment',
+        entityId: payment.id,
       });
 
       return {

@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { EventsService } from './events.service';
 import { CreateCampusEventDto } from './dto/events.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { assertCampusAccess } from '../common/authz/campus-access';
 
 @ApiTags('Campus Events & RSVPs')
 @Controller('events')
@@ -34,6 +35,7 @@ export class EventsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a new campus event or workshop' })
   createEvent(@Request() req: any, @Body() dto: CreateCampusEventDto) {
+    assertCampusAccess(req.user, dto.campusId);
     return this.eventsService.createEvent(req.user.id, dto);
   }
 

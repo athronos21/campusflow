@@ -27,7 +27,9 @@ for (const p of [path.resolve(process.cwd(), '.env'), path.resolve(process.cwd()
         }
       }
     }
-  } catch {}
+  } catch {
+    // Ignore unreadable .env files; environment variables still apply.
+  }
 }
 
 import { NestFactory } from '@nestjs/core';
@@ -40,6 +42,8 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { AppLogger } from './common/logger/logger.service';
 import { Reflector } from '@nestjs/core';
 import { RateLimitGuard } from './common/guards/rate-limit.guard';
+import { RequestLoggingInterceptor } from './common/interceptors/request-logging.interceptor';
+import { PrismaService } from './prisma/prisma.service';
 
 async function bootstrap() {
   // Security validation: fail startup if critical secrets are missing or using defaults
@@ -116,6 +120,7 @@ async function bootstrap() {
   // Global rate limiting guard (enforced only on routes with @RateLimit() decorator)
   const reflector = app.get(Reflector);
   app.useGlobalGuards(new RateLimitGuard(reflector));
+  app.useGlobalInterceptors(new RequestLoggingInterceptor());
 
   // Enable graceful shutdown hooks for socket and connection release
   app.enableShutdownHooks();
@@ -200,6 +205,27 @@ async function bootstrap() {
         notifications: '/api/v1/notifications',
       },
     });
+  });
+
+  // Dependency health probe used by the container HEALTHCHECK. Returns 503
+  // when the database is unreachable so a broken deploy never reports healthy.
+  const prisma = app.get(PrismaService);
+  app.getHttpAdapter().get('/api/v1/health', async (req: any, res: any) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.json({
+        status: 'ok',
+        database: 'up',
+        uptimeSeconds: Math.round(process.uptime()),
+        timestamp: new Date().toISOString(),
+      });
+    } catch {
+      res.status(503).json({
+        status: 'degraded',
+        database: 'down',
+        timestamp: new Date().toISOString(),
+      });
+    }
   });
 
   const port = process.env.PORT || 4000;

@@ -3,7 +3,6 @@ import { OrdersService } from '../src/orders/orders.service';
 import { WalletService } from '../src/wallet/wallet.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
-  NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
 import { OrderStatus } from '@prisma/client';
@@ -22,12 +21,6 @@ describe('OrdersService', () => {
     stockQuantity: 10,
     isAvailable: true,
     version: 1,
-  };
-
-  const mockBusiness = {
-    id: 'biz-1',
-    ownerId: 'user-1',
-    staff: [{ userId: 'user-2', role: 'staff' }],
   };
 
   beforeEach(async () => {

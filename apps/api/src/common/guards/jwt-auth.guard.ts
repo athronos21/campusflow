@@ -49,6 +49,7 @@ export class JwtAuthGuard implements CanActivate {
       email: user.email,
       displayName: user.displayName,
       roles: activeMemberships.map((m) => m.role),
+      campusIds: activeMemberships.map((m) => m.campusId),
     };
 
     return true;

@@ -1,6 +1,22 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateLearningResourceDto } from './dto/learning.dto';
+import { writeAudit } from '../common/audit/audit';
+
+/**
+ * Resources are shown to every student, so only accept a local upload path or
+ * an https URL. This stops `javascript:`/`data:` URLs and arbitrary external
+ * links from being published as study material.
+ */
+function assertSafeFileUrl(fileUrl: string) {
+  const value = (fileUrl || '').trim();
+  const isLocalUpload = value.startsWith('/uploads/') && !value.includes('..');
+  const isHttps = value.startsWith('https://');
+  if (!isLocalUpload && !isHttps) {
+    throw new BadRequestException('Resource fileUrl must be an /uploads/ path or an https URL');
+  }
+  return value;
+}
 
 @Injectable()
 export class LearningService {
@@ -49,8 +65,10 @@ export class LearningService {
         department: dto.department,
         courseCode: dto.courseCode,
         resourceType: dto.resourceType || 'lecture_note',
-        fileUrl: dto.fileUrl,
-        isApproved: true,
+        fileUrl: assertSafeFileUrl(dto.fileUrl),
+        // Uploads are not trust-verified: hold them for moderator approval
+        // instead of publishing to every student immediately.
+        isApproved: false,
       },
       include: {
         uploader: {
@@ -58,6 +76,28 @@ export class LearningService {
         },
       },
     });
+  }
+
+  async setApproval(id: string, approved: boolean, actorId?: string) {
+    const resource = await this.prisma.learningResource.findUnique({ where: { id } });
+    if (!resource) {
+      throw new NotFoundException('Learning resource not found');
+    }
+
+    const updated = await this.prisma.learningResource.update({
+      where: { id },
+      data: { isApproved: approved },
+    });
+
+    await writeAudit(this.prisma, {
+      actorId: actorId ?? null,
+      campusId: resource.campusId,
+      action: approved ? 'learning.approve' : 'learning.reject',
+      entityType: 'LearningResource',
+      entityId: id,
+    });
+
+    return updated;
   }
 
   async recordDownload(id: string) {

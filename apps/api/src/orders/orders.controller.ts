@@ -8,6 +8,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser, AuthenticatedUser } from '../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { PaginationDto } from '../common/dto/pagination.dto';
+import { assertCampusAccess } from '../common/authz/campus-access';
 import { Observable } from 'rxjs';
 
 const VerifyPickupBodySchema = z.object({
@@ -54,6 +55,7 @@ export class OrdersController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(CreateOrderSchema)) dto: CreateOrderDto,
   ) {
+    assertCampusAccess(user, dto.campusId);
     return this.ordersService.createOrder(user.id, dto);
   }
 

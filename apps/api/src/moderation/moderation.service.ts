@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { BusinessStatus, CampusRole, MembershipStatus, ReportStatus } from '@prisma/client';
+import { writeAudit } from '../common/audit/audit';
 
 @Injectable()
 export class ModerationService {
@@ -46,6 +47,18 @@ export class ModerationService {
           status: MembershipStatus.active,
         },
       });
+
+      await writeAudit(
+        tx,
+        {
+          actorId: null,
+          campusId: existing.campusId,
+          action: 'business.verify',
+          entityType: 'Business',
+          entityId: verifiedBusiness.id,
+        },
+        { throwOnError: true },
+      );
 
       return verifiedBusiness;
     });

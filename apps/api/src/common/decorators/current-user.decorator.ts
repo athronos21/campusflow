@@ -6,6 +6,7 @@ export interface AuthenticatedUser {
   phone: string | null;
   displayName: string;
   campusId?: string;
+  campusIds?: string[];
   roles: string[];
 }
 

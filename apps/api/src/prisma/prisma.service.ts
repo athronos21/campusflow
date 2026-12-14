@@ -22,6 +22,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   async onModuleDestroy() {
     try {
       await this.$disconnect();
-    } catch {}
+    } catch {
+      // Connection already closed.
+    }
   }
 }

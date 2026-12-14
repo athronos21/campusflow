@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsUUID, IsIn, IsNumber } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsIn } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class InitializePaymentDto {

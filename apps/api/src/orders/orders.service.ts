@@ -8,6 +8,7 @@ import { serializeBigInt } from '../common/utils/bigint';
 import { calculatePurchaseFees } from '../common/utils/fees';
 import { PaginationDto, createPaginationResponse } from '../common/dto/pagination.dto';
 import { WalletService } from '../wallet/wallet.service';
+import { writeAudit } from '../common/audit/audit';
 
 export interface OrderEvent {
   type: 'order_created' | 'order_updated';
@@ -180,6 +181,14 @@ export class OrdersService {
 
     const formattedOrder = formatOrder(order);
 
+    await writeAudit(this.prisma, {
+      actorId: customerId,
+      campusId: dto.campusId,
+      action: 'order.create',
+      entityType: 'Order',
+      entityId: order.id,
+    });
+
     // Emit live event for connected merchants and customers
     this.orderEvents$.next({
       type: 'order_created',
@@ -295,7 +304,7 @@ export class OrdersService {
 
       if (isCancelling) {
         if (order.paymentStatus === 'paid') {
-          await this.walletService.refundOrderPaymentInTx(tx, order);
+          await this.walletService.refundOrderPaymentInTx(tx, order, requestingUserId);
           await tx.order.update({
             where: { id: order.id },
             data: { paymentStatus: 'refunded' },
@@ -320,6 +329,14 @@ export class OrdersService {
         where: { id: order.id },
         include: { items: true },
       });
+    });
+
+    await writeAudit(this.prisma, {
+      actorId: requestingUserId,
+      campusId: order.campusId,
+      action: isCancelling ? 'order.cancel' : 'order.status_update',
+      entityType: 'Order',
+      entityId: order.id,
     });
 
     const formattedOrder = formatOrder(updatedOrder);
@@ -426,6 +443,14 @@ export class OrdersService {
 
     const formatted = formatOrder(updated);
     this.orderEvents$.next({ type: 'order_updated', order: formatted });
+
+    await writeAudit(this.prisma, {
+      actorId: requestingUserId,
+      campusId: order.campusId,
+      action: 'order.pickup_verified',
+      entityType: 'Order',
+      entityId: order.id,
+    });
 
     return {
       verified: true,
