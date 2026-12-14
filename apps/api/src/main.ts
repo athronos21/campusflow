@@ -12,17 +12,19 @@ for (const p of [path.resolve(process.cwd(), '.env'), path.resolve(process.cwd()
           const idx = trimmed.indexOf('=');
           const k = trimmed.slice(0, idx).trim();
           let v = trimmed.slice(idx + 1).trim();
-          const isQuoted =
-            (v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"));
-          if (isQuoted) {
-            v = v.slice(1, -1);
+
+          // Handle `KEY="value" # comment` and `KEY=value # comment`.
+          // A quoted value ends at its closing quote; anything after it
+          // (including a comment) is ignored.
+          const quote = v[0];
+          if (quote === '"' || quote === "'") {
+            const closing = v.indexOf(quote, 1);
+            v = closing > 0 ? v.slice(1, closing) : v.slice(1);
           } else {
-            // Strip an inline comment from unquoted values, e.g.
-            // PAYMENT_GATEWAY_MODE=sandbox # options: simulation | sandbox | live
-            // must parse as "sandbox", not the whole line.
             const commentIdx = v.search(/\s#/);
             if (commentIdx >= 0) v = v.slice(0, commentIdx).trim();
           }
+
           if (!process.env[k]) process.env[k] = v;
         }
       }
