@@ -158,6 +158,16 @@ export const VerifyWalletTopupSchema = z.object({
   provider: EthiopianBankProviderSchema,
   reference: z.string().trim().min(4, 'Transaction reference is required').max(100),
   amountMinor: PositiveMinorUnitSchema,
+  /** Required by Verify.ET for CBE Birr (`cbebirr`); defaults to the account phone. */
+  phone: z
+    .string()
+    .trim()
+    .regex(/^(?:\+251|0)?9\d{8}$/, 'Enter an Ethiopian mobile number (e.g. +251911223344)')
+    .optional(),
+  /** CBE receiver / BOA sender account, when the reference is an older FT number. */
+  accountNumber: z.string().trim().regex(/^\d{8,16}$/, 'Account number must be 8-16 digits').optional(),
+  /** Last 8 digits (CBE) or 5 digits (BOA) of the same account. */
+  accountSuffix: z.string().trim().regex(/^\d{5,8}$/, 'Account suffix must be 5-8 digits').optional(),
 });
 export type VerifyWalletTopupDto = z.infer<typeof VerifyWalletTopupSchema>;
 

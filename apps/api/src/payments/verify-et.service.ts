@@ -1,29 +1,18 @@
-import { Injectable, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import * as crypto from 'crypto';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 
 /**
- * Verify.ET API response types
- */
-export interface VerifyEtBankResponse {
-  status: 'verified' | 'failed' | 'refunded';
-  transaction_id: string;
-  data: {
-    amount: number;
-    sender: string;
-    provider: string;
-    [key: string]: any;
-  };
-}
-
-export interface VerifyEtErrorResponse {
-  error: string;
-  message?: string;
-  statusCode?: number;
-}
-
-/**
- * Mapping of CampusFlow payment providers to Verify.ET bank codes.
- * Verify.ET supports: telebirr, cbe, boa, awash, dashen, siinqee, kaafi_ebirr, coopay_ebirr, mpesa
+ * Verify.ET bank codes.
+ * Source: "Ethiopian Bank Verification API Reference" (verify.et), 2026.
+ *
+ * Note the exact spellings: `kaafiebirr`, `coopayebirr`, and `cbebirr` (CBE
+ * Birr is a distinct bank from CBE and requires a phone number).
  */
 export const PROVIDER_TO_BANK_MAP: Record<string, string> = {
   telebirr: 'telebirr',
@@ -32,25 +21,62 @@ export const PROVIDER_TO_BANK_MAP: Record<string, string> = {
   awash: 'awash',
   dashen: 'dashen',
   siinqee: 'siinqee',
-  kaafi_ebirr: 'kaafi_ebirr',
-  coopay_ebirr: 'coopay_ebirr',
+  kaafi_ebirr: 'kaafiebirr',
+  coopay_ebirr: 'coopayebirr',
   mpesa: 'mpesa',
-  cbe_birr: 'cbe',
-  // NOTE: 'chapa' intentionally has no Verify.ET mapping. Chapa is a payment
-  // aggregator, not CBE; the old `chapa: 'cbe'` mapping could "verify" a Chapa
-  // reference against an unrelated CBE receipt.
+  // CampusFlow alias: CBE Birr (mobile wallet), not CBE receipts.
+  cbe_birr: 'cbebirr',
 };
+
+/** Banks whose payload requires a phone number. */
+const BANKS_REQUIRING_PHONE = new Set(['cbebirr']);
+
+/** Banks that use `transactionNumber` instead of `reference`. */
+const BANKS_USING_TRANSACTION_NUMBER = new Set(['telebirr', 'mpesa']);
+
+export interface VerifyEtResultData {
+  amount: number;
+  currency: string | null;
+  sender: string;
+  receiver: string | null;
+  receiverAccount: string | null;
+  referenceNumber: string | null;
+  receiptNumber: string | null;
+  provider: string;
+  errorCode?: string;
+  errorMessage?: string;
+  settlementAccountMatch?: unknown;
+  [key: string]: any;
+}
+
+export interface VerifyEtBankResponse {
+  status: 'verified' | 'failed' | 'pending' | 'refunded';
+  transaction_id: string | null;
+  requestId: string | null;
+  data: VerifyEtResultData;
+  raw?: any;
+}
+
+export interface VerifyPaymentOptions {
+  /** Required for CBE Birr (`cbebirr`). */
+  phone?: string;
+  /** Full account number (CBE receiver / BOA sender, per the API reference). */
+  accountNumber?: string;
+  /** Last 8 digits (CBE) or 5 digits (BOA) of the same account. */
+  accountSuffix?: string;
+  /** Expected receiver account/phone for settlement matching. */
+  settlementAccount?: string;
+  /** 1000..15000 ms; defaults to 8000 for Telebirr and 5000 otherwise. */
+  waitMs?: number;
+}
+
+const DEFAULT_BASE_URL = 'https://verify.et';
+const MAX_VERIFY_WAIT_MS = 15_000;
 
 @Injectable()
 export class VerifyEtService {
-  private readonly baseUrl = 'https://verify.et/api/verify';
-
   constructor() {}
 
-  /**
-   * Get the Verify.ET API key from environment.
-   * Throws if not configured (required for production verification).
-   */
   private getApiKey(): string {
     const apiKey = process.env.VERIFY_ET_API_KEY;
     if (!apiKey) {
@@ -61,52 +87,198 @@ export class VerifyEtService {
     return apiKey;
   }
 
-  /**
-   * Generate a deterministic idempotency key for a verification request.
-   */
-  private generateIdempotencyKey(
-    provider: string,
-    reference: string,
-    amountMinor: bigint,
-  ): string {
+  private getBaseUrl(): string {
+    return (process.env.VERIFY_ET_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '');
+  }
+
+  /** Deterministic idempotency key (1..255 chars; replay-safe). */
+  private generateIdempotencyKey(provider: string, reference: string, amountMinor: bigint): string {
     const payload = `${provider}:${reference}:${amountMinor}`;
     return crypto.createHash('sha256').update(payload).digest('hex');
   }
 
+  private waitMsForBank(bank: string, override?: number): number {
+    if (override !== undefined && Number.isFinite(override)) {
+      return Math.min(Math.max(Math.trunc(override), 1000), MAX_VERIFY_WAIT_MS);
+    }
+    // Telebirr may need a second upstream attempt (~5s) before confirming.
+    return bank === 'telebirr' ? 8000 : 5000;
+  }
+
+  private buildRequestBody(
+    bank: string,
+    reference: string,
+    options: VerifyPaymentOptions,
+  ): Record<string, unknown> {
+    const body: Record<string, unknown> = { bank };
+
+    if (BANKS_USING_TRANSACTION_NUMBER.has(bank)) {
+      body.transactionNumber = reference;
+    } else if (bank === 'cbebirr') {
+      body.receiptNumber = reference;
+      if (options.phone) body.phone = options.phone;
+    } else {
+      body.reference = reference;
+    }
+
+    if (options.accountNumber) body.accountNumber = options.accountNumber;
+    if (options.accountSuffix) body.accountSuffix = options.accountSuffix;
+    if (options.settlementAccount) body.settlementAccount = options.settlementAccount;
+
+    return body;
+  }
+
+  private async parseJson(response: Response): Promise<any> {
+    try {
+      return await response.json();
+    } catch {
+      return {};
+    }
+  }
+
+  private throwGatewayError(status: number, raw: any): never {
+    const code = raw?.error?.code ?? raw?.code ?? `HTTP_${status}`;
+    const message =
+      raw?.error?.message ?? (typeof raw?.error === 'string' ? raw.error : undefined) ?? raw?.message ?? 'Verification failed';
+
+    switch (status) {
+      case 401:
+        throw new UnauthorizedException(`Verify.ET rejected the API key (${code})`);
+      case 402:
+        throw new HttpException(`Verify.ET credits exhausted (${code})`, 402);
+      case 403:
+        throw new ForbiddenException(`Verify.ET permission denied: ${message} (${code})`);
+      case 409:
+        throw new BadRequestException(`Verify.ET idempotency key conflict (${code})`);
+      case 422:
+        throw new BadRequestException(`Verify.ET rejected the request: ${message} (${code})`);
+      case 429:
+        throw new HttpException(`Verify.ET rate limit reached; retry shortly (${code})`, 429);
+      case 503:
+        throw new HttpException(`Verify.ET is busy; retry shortly (${code})`, 503);
+      default:
+        throw new BadRequestException(`Verify.ET error ${status}: ${message} (${code})`);
+    }
+  }
+
+  private isPending(raw: any): boolean {
+    const verification = raw?.verification;
+    return (
+      verification?.status === 'pending' ||
+      verification?.processingStatus === 'queued' ||
+      verification?.processingStatus === 'running' ||
+      raw?.status === 'pending'
+    );
+  }
+
+  private normalize(
+    raw: any,
+    bank: string,
+    forcedStatus: 'pending' | null = null,
+  ): VerifyEtBankResponse {
+    const items = Array.isArray(raw?.data)
+      ? raw.data
+      : raw?.data && typeof raw.data === 'object'
+        ? [raw.data]
+        : [];
+    const item: any = items[0] ?? null;
+    const verification = raw?.verification ?? null;
+
+    const itemStatus = String(item?.status ?? '').toLowerCase();
+    const verificationStatus = String(verification?.status ?? '').toLowerCase();
+    const rawStatus = String(raw?.status ?? '').toLowerCase();
+
+    const verified =
+      item?.verified === true ||
+      verification?.verified === true ||
+      itemStatus === 'success' ||
+      verificationStatus === 'success' ||
+      rawStatus === 'verified' ||
+      rawStatus === 'success';
+
+    const pending =
+      forcedStatus === 'pending' ||
+      itemStatus === 'pending' ||
+      verificationStatus === 'pending' ||
+      verification?.processingStatus === 'queued' ||
+      verification?.processingStatus === 'running' ||
+      rawStatus === 'pending';
+
+    const status: VerifyEtBankResponse['status'] = verified
+      ? 'verified'
+      : pending
+        ? 'pending'
+        : itemStatus === 'refunded' || verificationStatus === 'refunded'
+          ? 'refunded'
+          : 'failed';
+
+    const rawAmount = item?.amount ?? 0;
+    const amount =
+      typeof rawAmount === 'number'
+        ? rawAmount
+        : Number(String(rawAmount).replace(/,/g, '')) || 0;
+
+    const errorObj = item?.error ?? raw?.error;
+    const errorCode =
+      errorObj && typeof errorObj === 'object' ? (errorObj.code ?? undefined) : undefined;
+    const errorMessage =
+      (errorObj && typeof errorObj === 'object'
+        ? errorObj.message
+        : typeof errorObj === 'string'
+          ? errorObj
+          : undefined) ?? raw?.message ?? undefined;
+
+    return {
+      status,
+      transaction_id: raw?.requestId ?? verification?.requestId ?? item?.requestId ?? null,
+      requestId: raw?.requestId ?? verification?.requestId ?? null,
+      data: {
+        amount,
+        currency: item?.currency ?? null,
+        sender: item?.senderName ?? item?.sender ?? '',
+        receiver: item?.receiverName ?? null,
+        receiverAccount: item?.receiverAccount ?? null,
+        referenceNumber: item?.referenceNumber ?? null,
+        receiptNumber: item?.receiptNumber ?? null,
+        provider: item?.bank ?? bank,
+        errorCode,
+        errorMessage,
+        settlementAccountMatch: item?.settlementAccountMatch ?? null,
+      },
+      raw,
+    };
+  }
+
   /**
-   * Verify a payment with Verify.ET.
+   * Submit a verification to Verify.ET.
    *
-   * Calls the Verify.ET REST API to independently confirm that a payment
-   * reference exists and has the expected status before CampusFlow marks it as paid.
-   *
-   * @param provider - CampusFlow payment provider (telebirr, cbe_birr, chapa)
-   * @param reference - The provider reference / receipt ID from the webhook
-   * @param amountMinor - Expected amount in minor units (cents) for cross-check
-   * @param waitMs - How long Verify.ET should wait for the payment to confirm (max recommended 5000)
+   * The 4th argument accepts either an options object or (for backwards
+   * compatibility) a numeric waitMs.
    */
   async verifyPayment(
     provider: string,
     reference: string,
     amountMinor: bigint,
-    waitMs: number = 5000,
+    options: VerifyPaymentOptions | number = {},
   ): Promise<VerifyEtBankResponse> {
+    const opts: VerifyPaymentOptions =
+      typeof options === 'number' ? { waitMs: options } : options;
+
     const apiKey = this.getApiKey();
     const bank = PROVIDER_TO_BANK_MAP[provider];
-
     if (!bank) {
+      throw new BadRequestException(`Provider '${provider}' is not supported by Verify.ET`);
+    }
+    if (BANKS_REQUIRING_PHONE.has(bank) && !opts.phone) {
       throw new BadRequestException(
-        `Provider '${provider}' is not supported by Verify.ET`,
+        `A phone number is required to verify ${provider} payments`,
       );
     }
 
-    const idempotencyKey = this.generateIdempotencyKey(
-      provider,
-      reference,
-      amountMinor,
-    );
-
-    const url = `${this.baseUrl}?waitMs=${waitMs}`;
-    const body = JSON.stringify({ bank, reference });
+    const waitMs = this.waitMsForBank(bank, opts.waitMs);
+    const idempotencyKey = this.generateIdempotencyKey(provider, reference, amountMinor);
+    const body = this.buildRequestBody(bank, reference, opts);
+    const url = `${this.getBaseUrl()}/api/verify?waitMs=${waitMs}`;
 
     let response: Response;
     try {
@@ -117,70 +289,54 @@ export class VerifyEtService {
           'x-api-key': apiKey,
           'Idempotency-Key': idempotencyKey,
         },
-        body,
-        signal: AbortSignal.timeout(waitMs + 2000), // Add buffer beyond waitMs
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(waitMs + 5000),
       });
     } catch (err: any) {
-      if (err.name === 'TimeoutError' || err.code === 'ETIMEDOUT') {
-        throw new BadRequestException(
-          `Verify.ET request timed out after ${waitMs}ms`,
-        );
+      if (err?.name === 'TimeoutError' || err?.code === 'ETIMEDOUT') {
+        throw new HttpException(`Verify.ET request timed out after ${waitMs}ms`, 504);
       }
-      throw new BadRequestException(
-        `Verify.ET request failed: ${err?.message ?? err}`,
-      );
+      throw new HttpException(`Verify.ET request failed: ${err?.message ?? err}`, 502);
     }
 
+    const raw = await this.parseJson(response);
     if (!response.ok) {
-      let errorBody: VerifyEtErrorResponse = { error: 'Unknown error' };
+      this.throwGatewayError(response.status, raw);
+    }
+
+    if (response.status === 202 || this.isPending(raw)) {
+      // Queued. Replaying with the same Idempotency-Key returns the completed
+      // result ("a matching retry spends nothing more"), so wait briefly and
+      // retry once before reporting pending to the caller.
+      const pollAfterMs = Number(raw?.links?.pollAfterMs);
+      const delay = Number.isFinite(pollAfterMs)
+        ? Math.min(Math.max(pollAfterMs, 500), 3000)
+        : 1500;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+
       try {
-        errorBody = (await response.json()) as VerifyEtErrorResponse;
+        const replay = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'Idempotency-Key': idempotencyKey,
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(waitMs + 5000),
+        });
+        const replayRaw = await this.parseJson(replay);
+        if (replay.ok && !this.isPending(replayRaw)) {
+          return this.normalize(replayRaw, bank);
+        }
       } catch {
-        // Non-JSON error body: fall back to the generic message.
+        // Fall through to the pending result below.
       }
 
-      throw new UnauthorizedException(
-        `Verify.ET returned ${response.status}: ${errorBody.error ?? errorBody.message ?? 'Verification failed'}`,
-      );
+      return this.normalize(raw, bank, 'pending');
     }
 
-    const raw: any = await response.json();
-
-    // Support both legacy/mocked flat shape and live Verify.ET array/verification shape
-    if (typeof raw?.status === 'string' && raw?.data && !Array.isArray(raw.data)) {
-      return raw as VerifyEtBankResponse;
-    }
-
-    const entry = Array.isArray(raw?.data)
-      ? raw.data[0]
-      : (raw?.verification?.result ?? raw?.data ?? {});
-    const rawStatus: string =
-      raw?.verification?.status ?? entry?.status ?? (raw?.success ? 'verified' : 'failed');
-    const isVerified =
-      raw?.verification?.verified === true ||
-      entry?.verified === true ||
-      rawStatus === 'verified' ||
-      rawStatus === 'success';
-
-    const normalizedStatus: VerifyEtBankResponse['status'] = isVerified
-      ? 'verified'
-      : rawStatus === 'refunded'
-      ? 'refunded'
-      : 'failed';
-
-    return {
-      status: normalizedStatus,
-      transaction_id: raw?.requestId ?? entry?.receiptNumber ?? reference,
-      data: {
-        // Spread the raw entry first so the normalized fields below always win
-        // (previously `...entry` could override the converted amount).
-        ...entry,
-        amount: Number(entry?.amount ?? entry?.settledAmount ?? 0),
-        sender: entry?.sender ?? entry?.payer ?? entry?.senderName ?? entry?.payerName ?? '',
-        provider: entry?.bank ?? bank,
-        errorMessage: raw?.message ?? raw?.error?.message ?? rawStatus,
-      },
-    };
+    return this.normalize(raw, bank);
   }
 
   /**
@@ -221,16 +377,14 @@ export class VerifyEtService {
 
   /**
    * Cross-check the Verify.ET response against the expected payment amount.
-   * Verify.ET returns amounts in decimal Birr (e.g. 1500.00), CampusFlow uses minor units (cents).
+   * Verify.ET returns Birr (e.g. 1500.00); CampusFlow uses minor units.
    */
   crossCheckAmount(
     verifyEtResponse: VerifyEtBankResponse,
     expectedAmountMinor: bigint,
     toleranceMinor: bigint = BigInt(0),
   ): { matched: boolean; verifiedAmountMinor: bigint; differenceMinor: bigint } {
-    // Verify.ET returns amount in decimal Birr (e.g. 1500.00 ETB)
-    // Convert to minor units: 1500.00 * 100 = 150000 cents
-    const verifiedAmountBirr = verifyEtResponse.data.amount;
+    const verifiedAmountBirr = Number(verifyEtResponse.data?.amount ?? 0);
     const verifiedAmountMinor = BigInt(Math.round(verifiedAmountBirr * 100));
 
     const differenceMinor =
@@ -238,10 +392,8 @@ export class VerifyEtService {
         ? verifiedAmountMinor - expectedAmountMinor
         : expectedAmountMinor - verifiedAmountMinor;
 
-    const matched = differenceMinor <= toleranceMinor;
-
     return {
-      matched,
+      matched: differenceMinor <= toleranceMinor,
       verifiedAmountMinor,
       differenceMinor,
     };

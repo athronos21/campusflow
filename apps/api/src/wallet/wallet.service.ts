@@ -393,7 +393,7 @@ export class WalletService {
       throw new BadRequestException(`Unsupported payment provider: ${parsed.provider}`);
     }
 
-    const idempotencyKey = `topup:${bank}:${parsed.reference}`;
+    const idempotencyKey = `topup:${parsed.provider}:${parsed.reference}`;
     const existingTx = await this.prisma.walletTransaction.findUnique({
       where: { idempotencyKey },
     });
@@ -406,7 +406,7 @@ export class WalletService {
     if (gatewayMode !== 'simulation') {
       const user = await this.prisma.user.findUnique({
         where: { id: userId },
-        select: { displayName: true },
+        select: { displayName: true, phone: true },
       });
       if (!user) {
         throw new NotFoundException('User account not found');
@@ -416,13 +416,34 @@ export class WalletService {
         parsed.provider,
         parsed.reference,
         amountMinor,
+        {
+          // CBE Birr requires the payer's phone; fall back to the account phone.
+          phone: parsed.phone ?? user.phone ?? undefined,
+          accountNumber: parsed.accountNumber,
+          accountSuffix: parsed.accountSuffix,
+          // Optionally enforce that the money reached the CampusFlow account.
+          settlementAccount: process.env.VERIFY_ET_SETTLEMENT_ACCOUNT || undefined,
+        },
       );
+
+      if (verifyResult.status === 'pending') {
+        throw new BadRequestException(
+          'The bank has not confirmed this payment yet. Wait a few seconds and submit the same reference again.',
+        );
+      }
       if (verifyResult.status !== 'verified') {
-        const detail = (verifyResult.data as any)?.errorMessage;
+        const detail = verifyResult.data?.errorMessage;
         throw new BadRequestException(
           detail || `Payment verification status is '${verifyResult.status}'`,
         );
       }
+
+      if (verifyResult.data?.currency && verifyResult.data.currency !== 'ETB') {
+        throw new BadRequestException(
+          `Payment currency (${verifyResult.data.currency}) is not ETB`,
+        );
+      }
+
       const amountCheck = this.verifyEt.crossCheckAmount(verifyResult, amountMinor);
       if (!amountCheck.matched) {
         throw new BadRequestException(
