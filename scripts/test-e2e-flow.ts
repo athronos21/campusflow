@@ -353,13 +353,15 @@ async function runE2ETest() {
     console.log('====================================================\n');
   } catch (error: any) {
     if (error?.code === 'P1001' || error?.message?.includes("Can't reach database server") || error?.message?.includes('connect ECONNREFUSED')) {
-      console.warn('\n⚠️  [DATABASE OFFLINE] Could not connect to PostgreSQL on port 5433.');
-      console.warn('   To run the full live database E2E integration tests:');
-      console.warn('   1. Start Docker container: docker compose up -d');
-      console.warn('   2. Push migrations/seed:   pnpm run db:push && pnpm run db:seed');
-      console.warn('   3. Re-run:                 pnpm run test:e2e\n');
-      console.log('Skipping live DB assertions (use in-memory "pnpm run test:services" for standalone test suite).\n');
-      process.exit(0);
+      console.error('\n❌ [DATABASE OFFLINE] Could not connect to PostgreSQL on port 5433.');
+      console.error('   This suite asserts against a real database, so an unreachable database');
+      console.error('   is a FAILURE, not a skip (a silent pass here hid broken CI before).');
+      console.error('   To run it locally:');
+      console.error('   1. Start Docker container: docker compose up -d');
+      console.error('   2. Push migrations/seed:   pnpm run db:push && pnpm run db:seed');
+      console.error('   3. Re-run:                 pnpm run test:e2e');
+      console.error('   For a database-free suite, use "pnpm test:services" or "pnpm --filter @campusflow/api test".\n');
+      process.exit(1);
     }
     console.error('❌ E2E Test Failure:', error);
     process.exit(1);

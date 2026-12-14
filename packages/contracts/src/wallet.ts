@@ -18,6 +18,7 @@ export const TransactionCategorySchema = z.enum([
   'topup_telebirr',
   'topup_cbe_birr',
   'topup_chapa',
+  'topup_bank',
   'p2p_transfer',
   'merchant_payment',
   'transport_payment',
@@ -80,6 +81,85 @@ export const TopupWalletSchema = z.object({
 export type TopupWalletDto = z.infer<typeof TopupWalletSchema>;
 export const WalletTopupSchema = TopupWalletSchema;
 export type WalletTopupDto = TopupWalletDto;
+
+export const ETHIOPIAN_PAYMENT_PROVIDERS = [
+  {
+    id: 'telebirr',
+    label: 'Telebirr',
+    type: 'mobile_money',
+    instructions: 'Send the exact amount via Telebirr and enter the transaction reference ID.',
+  },
+  {
+    id: 'cbe',
+    label: 'Commercial Bank of Ethiopia (CBE)',
+    type: 'bank',
+    instructions: 'Transfer to our CBE account via CBE Mobile/Birr and enter the FT reference.',
+  },
+  {
+    id: 'boa',
+    label: 'Bank of Abyssinia (BOA)',
+    type: 'bank',
+    instructions: 'Transfer via Apollo / BOA Mobile and enter the transaction reference.',
+  },
+  {
+    id: 'awash',
+    label: 'Awash Bank',
+    type: 'bank',
+    instructions: 'Transfer via AwashBirr / Awash Mobile and enter the transaction reference.',
+  },
+  {
+    id: 'dashen',
+    label: 'Dashen Bank',
+    type: 'bank',
+    instructions: 'Transfer via Amole / Dashen Mobile and enter the transaction reference.',
+  },
+  {
+    id: 'siinqee',
+    label: 'Siinqee Bank',
+    type: 'bank',
+    instructions: 'Transfer via Siinqee Mobile / Siinqee Birr and enter the transaction reference.',
+  },
+  {
+    id: 'kaafi_ebirr',
+    label: 'Kaafi / E-Birr',
+    type: 'mobile_money',
+    instructions: 'Send via Kaafi / E-Birr and enter the transaction reference.',
+  },
+  {
+    id: 'coopay_ebirr',
+    label: 'Coopay / E-Birr (Coop Bank of Oromia)',
+    type: 'mobile_money',
+    instructions: 'Send via Coopay-Ebirr and enter the transaction reference.',
+  },
+  {
+    id: 'mpesa',
+    label: 'M-Pesa Ethiopia',
+    type: 'mobile_money',
+    instructions: 'Send via M-Pesa Ethiopia and enter the M-Pesa transaction code.',
+  },
+] as const;
+
+export const EthiopianBankProviderSchema = z.enum([
+  'telebirr',
+  'cbe',
+  'boa',
+  'awash',
+  'dashen',
+  'siinqee',
+  'kaafi_ebirr',
+  'coopay_ebirr',
+  'mpesa',
+  'cbe_birr',
+  'chapa',
+]);
+export type EthiopianBankProvider = z.infer<typeof EthiopianBankProviderSchema>;
+
+export const VerifyWalletTopupSchema = z.object({
+  provider: EthiopianBankProviderSchema,
+  reference: z.string().trim().min(4, 'Transaction reference is required').max(100),
+  amountMinor: PositiveMinorUnitSchema,
+});
+export type VerifyWalletTopupDto = z.infer<typeof VerifyWalletTopupSchema>;
 
 export const LedgerEntryDtoSchema = z.object({
   id: z.string().uuid(),

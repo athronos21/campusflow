@@ -29,6 +29,10 @@ async function runServicesUnitTests() {
     passed++;
   }
 
+  // Dates must be relative so these assertions never rot into the past.
+  const HOUR_MS = 60 * 60 * 1000;
+  const futureIso = (hours: number) => new Date(Date.now() + hours * HOUR_MS).toISOString();
+
   // 1. Setup Mock Prisma Service for Bookings
   const inMemoryBookings: Record<string, any> = {
     'bk-100': {
@@ -36,7 +40,15 @@ async function runServicesUnitTests() {
       customerId: 'student-tigist',
       businessId: 'biz-afras',
       serviceName: 'Thesis Printing & Hardcover Binding',
-      startsAt: new Date('2026-11-25T10:00:00Z'),
+      startsAt: new Date(Date.now() + 48 * HOUR_MS),
+      status: BookingStatus.requested,
+    },
+    'bk-101': {
+      id: 'bk-101',
+      customerId: 'student-tigist',
+      businessId: 'biz-afras',
+      serviceName: 'Laptop Screen Replacement',
+      startsAt: new Date(Date.now() + 30 * HOUR_MS),
       status: BookingStatus.requested,
     },
   };
@@ -53,7 +65,9 @@ async function runServicesUnitTests() {
         return Object.values(inMemoryBookings).filter((b: any) => b.customerId === where.customerId);
       },
       findUnique: async ({ where }: any) => {
-        return inMemoryBookings[where.id] || null;
+        const record = inMemoryBookings[where.id];
+        // Merchant authorization reads the business relation, so the mock must provide it.
+        return record ? { ...record, business: { ownerId: 'user-merchant-1', staff: [] } } : null;
       },
       update: async ({ where, data }: any) => {
         if (!inMemoryBookings[where.id]) throw new Error('Record not found');
@@ -69,7 +83,7 @@ async function runServicesUnitTests() {
   const created = await bookingsService.createBooking('student-tigist', {
     businessId: '0bf3972e-20a4-4b29-b190-e67fb185118f',
     serviceName: 'Laptop Diagnostics',
-    startsAt: '2026-11-26T14:00:00.000Z',
+    startsAt: futureIso(72),
   });
   assert(created.status === BookingStatus.requested, 'New booking created with status "requested"');
   assert(created.customerId === 'student-tigist', 'Booking associated with correct student customerId');
@@ -105,8 +119,26 @@ async function runServicesUnitTests() {
   assert(notFoundCaught, 'NotFoundException thrown when cancelling non-existent booking');
 
   // Test 6: Update Booking Status by Merchant
-  const confirmed = await bookingsService.updateBookingStatus('bk-100', BookingStatus.confirmed);
+  // Uses bk-101 (still "requested") because Test 3 cancelled bk-100 and
+  // cancelled -> confirmed is not a legal transition.
+  const confirmed = await bookingsService.updateBookingStatus(
+    'bk-101',
+    BookingStatus.confirmed,
+    'user-merchant-1',
+    [],
+  );
   assert(confirmed.status === BookingStatus.confirmed, 'updateBookingStatus set status to "confirmed"');
+
+  // Test 6b: Non-owner merchant cannot update someone else's booking
+  let merchantBlocked = false;
+  try {
+    await bookingsService.updateBookingStatus('bk-101', BookingStatus.completed, 'user-other-merchant', []);
+  } catch (err) {
+    if (err instanceof ForbiddenException) {
+      merchantBlocked = true;
+    }
+  }
+  assert(merchantBlocked, 'ForbiddenException thrown when a non-owning merchant updates a booking');
 
   // Test 7: Double-Entry Ledger Invariant Simulation
   const senderBalance = BigInt(125000); // 1,250.00 ETB
@@ -134,8 +166,15 @@ async function runServicesUnitTests() {
     user: {
       findUnique: async () => null,
     },
+    campus: {
+      findUnique: async () => ({ id: '1c271dbc-bfa3-48fe-b184-5b35211e4076', isActive: true }),
+    },
+    refreshToken: {
+      create: async ({ data }: any) => ({ id: `rt-${Date.now()}`, revokedAt: null, ...data }),
+    },
     $transaction: async (fn: (tx: any) => Promise<any>) =>
       fn({
+        $queryRaw: async () => [],
         user: {
           count: async () => createdUsers.length,
           create: async ({ data }: any) => {
@@ -299,16 +338,18 @@ async function runServicesUnitTests() {
   );
 
   // Test 12: OrdersService.updateStatus serializes BigInt feeMinor and item unitPriceMinor
-  const sampleOrderRow = {
+  const sampleOrderRow: any = {
     id: 'ord-1',
     campusId: 'campus-1',
     customerId: 'cust-1',
     businessId: 'biz-1',
-    status: OrderStatus.pending,
+    status: OrderStatus.preparing,
     currency: 'ETB',
     subtotalMinor: BigInt(5000),
     feeMinor: BigInt(250),
+    merchantFeeMinor: BigInt(0),
     totalMinor: BigInt(5250),
+    business: { ownerId: 'user-merchant-1', staff: [] },
     items: [
       {
         id: 'ord-item-1',
@@ -320,16 +361,28 @@ async function runServicesUnitTests() {
       },
     ],
   };
+  let orderReadCount = 0;
   const ordersMockPrisma: any = {
     order: {
+      findUnique: async () =>
+        orderReadCount++ === 0 ? sampleOrderRow : { ...sampleOrderRow, status: OrderStatus.ready },
+      updateMany: async () => ({ count: 1 }),
       update: async ({ data }: any) => ({
         ...sampleOrderRow,
         status: data.status,
       }),
     },
+    $transaction: async (fn: (tx: any) => Promise<any>) => fn(ordersMockPrisma),
   };
-  const ordersService = new OrdersService(ordersMockPrisma);
-  const updatedOrder = await ordersService.updateStatus('ord-1', { status: OrderStatus.ready });
+  const ordersService = new OrdersService(ordersMockPrisma, {
+    refundOrderPaymentInTx: async () => ({ referenceNumber: 'REFUND-TEST', refundedMinor: 0n }),
+  } as any);
+  const updatedOrder = await ordersService.updateStatus(
+    'ord-1',
+    { status: OrderStatus.ready },
+    'user-merchant-1',
+    [],
+  );
   let orderJson: any = null;
   let serializationError: any = null;
   try {
@@ -338,10 +391,13 @@ async function runServicesUnitTests() {
     serializationError = err;
   }
   assert(!serializationError, 'OrdersService.updateStatus output serializes to JSON without BigInt error');
-  assert(orderJson?.feeMinor === 250, 'OrdersService.updateStatus serializes BigInt feeMinor to number');
+  // OrdersService serializes minor units as strings to preserve precision
+  // (see apps/api/src/common/utils/bigint.ts), unlike the catalog/businesses
+  // serializers which still emit numbers.
+  assert(orderJson?.feeMinor === '250', 'OrdersService.updateStatus serializes BigInt feeMinor to a string');
   assert(
-    orderJson?.items?.[0]?.unitPriceMinor === 2500,
-    'OrdersService.updateStatus serializes BigInt items.unitPriceMinor to number',
+    orderJson?.items?.[0]?.unitPriceMinor === '2500',
+    'OrdersService.updateStatus serializes BigInt items.unitPriceMinor to a string',
   );
 
   // Test 13: hasStudentAccess correctly restricts student profile fetching
@@ -353,7 +409,15 @@ async function runServicesUnitTests() {
 
   // Test 14: CatalogService serializes BigInt priceMinor across operations
   const catalogMockPrisma: any = {
+    business: {
+      findUnique: async () => ({ id: 'biz-1', ownerId: 'user-merchant-1', staff: [] }),
+    },
     product: {
+      findUnique: async () => ({
+        id: 'prod-cat-1',
+        businessId: 'biz-1',
+        business: { ownerId: 'user-merchant-1', staff: [] },
+      }),
       findMany: async () => [
         {
           id: 'prod-cat-1',
@@ -386,11 +450,11 @@ async function runServicesUnitTests() {
   const createdProd = await catalogService.createProduct('biz-1', {
     name: 'Tea',
     priceMinor: 1500,
-  } as any);
+  } as any, 'user-merchant-1', []);
   const parsedCreated = JSON.parse(JSON.stringify(createdProd));
   assert(parsedCreated?.priceMinor === 1500, 'CatalogService.createProduct serializes BigInt priceMinor to number');
 
-  const toggledProd = await catalogService.toggleAvailability('prod-cat-1', false);
+  const toggledProd = await catalogService.toggleAvailability('prod-cat-1', false, 'user-merchant-1', []);
   const parsedToggled = JSON.parse(JSON.stringify(toggledProd));
   assert(parsedToggled?.priceMinor === 2500, 'CatalogService.toggleAvailability serializes BigInt priceMinor to number');
 
@@ -412,10 +476,21 @@ async function runServicesUnitTests() {
     name: 'Buna',
     priceMinor: 2500,
     imageUrl: '/uploads/buna.jpg',
-  } as any);
+  } as any, 'user-merchant-1', []);
   assert(createdWithPhoto?.imageUrl === '/uploads/buna.jpg', 'CatalogService.createProduct passes imageUrl to prisma.product.create');
 
-  const updatedPhoto = await (catalogService as any).updatePhoto('prod-cat-1', '/uploads/buna-new.jpg');
+  // Authorization regression: a different merchant must not manage this catalog.
+  let catalogBlocked = false;
+  try {
+    await catalogService.toggleAvailability('prod-cat-1', false, 'user-intruder', []);
+  } catch (err) {
+    if (err instanceof ForbiddenException) {
+      catalogBlocked = true;
+    }
+  }
+  assert(catalogBlocked, 'CatalogService rejects a non-owner toggling another business product');
+
+  const updatedPhoto = await (catalogService as any).updatePhoto('prod-cat-1', '/uploads/buna-new.jpg', 'user-merchant-1', []);
   assert(updatedPhoto?.imageUrl === '/uploads/buna-new.jpg', 'CatalogService.updatePhoto updates imageUrl via prisma.product.update');
 
   console.log(`\n====================================================`);

@@ -1,6 +1,6 @@
-import { PrismaService } from '@prisma/client';
+import { PrismaClient, CampusRole, BusinessType, BusinessStatus } from '@prisma/client';
 
-const prisma = new PrismaService();
+const prisma = new PrismaClient();
 
 async function main() {
   // Skip seed in production
@@ -28,12 +28,13 @@ async function main() {
 
   const adminUser = await prisma.user.upsert({
     where: { email: 'admin@campusflow.et' },
-    update: { passwordHash: defaultPasswordHash },
+    update: { passwordHash: defaultPasswordHash, emailVerified: true },
     create: {
       email: 'admin@campusflow.et',
       displayName: 'System Admin',
       status: 'active',
       passwordHash: defaultPasswordHash,
+      emailVerified: true,
       memberships: {
         create: {
           campusId: haramaya.id,
@@ -45,13 +46,109 @@ async function main() {
 
   const merchantUser = await prisma.user.upsert({
     where: { email: 'merchant@haramayacafe.et' },
-    update: { passwordHash: defaultPasswordHash },
+    update: { passwordHash: defaultPasswordHash, emailVerified: true },
     create: {
       email: 'merchant@haramayacafe.et',
       phone: '+251911223344',
-      displayName: 'Abebe Merchant',
+      displayName: 'Abebe Multi-Business',
       status: 'active',
       passwordHash: defaultPasswordHash,
+      emailVerified: true,
+      memberships: {
+        create: {
+          campusId: haramaya.id,
+          role: CampusRole.merchant,
+        },
+      },
+    },
+  });
+
+  const supermarketMerchant = await prisma.user.upsert({
+    where: { email: 'supermarket@haramaya.et' },
+    update: { passwordHash: defaultPasswordHash, emailVerified: true },
+    create: {
+      email: 'supermarket@haramaya.et',
+      phone: '+251911223345',
+      displayName: 'Kebede Supermarket',
+      status: 'active',
+      passwordHash: defaultPasswordHash,
+      emailVerified: true,
+      memberships: {
+        create: {
+          campusId: haramaya.id,
+          role: CampusRole.merchant,
+        },
+      },
+    },
+  });
+
+  const laundryMerchant = await prisma.user.upsert({
+    where: { email: 'laundry@haramaya.et' },
+    update: { passwordHash: defaultPasswordHash, emailVerified: true },
+    create: {
+      email: 'laundry@haramaya.et',
+      phone: '+251911223346',
+      displayName: 'Zelalem Laundry',
+      status: 'active',
+      passwordHash: defaultPasswordHash,
+      emailVerified: true,
+      memberships: {
+        create: {
+          campusId: haramaya.id,
+          role: CampusRole.merchant,
+        },
+      },
+    },
+  });
+
+  const gymMerchant = await prisma.user.upsert({
+    where: { email: 'gym@haramaya.et' },
+    update: { passwordHash: defaultPasswordHash, emailVerified: true },
+    create: {
+      email: 'gym@haramaya.et',
+      phone: '+251911223347',
+      displayName: 'Dawit Fitness',
+      status: 'active',
+      passwordHash: defaultPasswordHash,
+      emailVerified: true,
+      memberships: {
+        create: {
+          campusId: haramaya.id,
+          role: CampusRole.merchant,
+        },
+      },
+    },
+  });
+
+  const barbershopMerchant = await prisma.user.upsert({
+    where: { email: 'barbershop@haramaya.et' },
+    update: { passwordHash: defaultPasswordHash, emailVerified: true },
+    create: {
+      email: 'barbershop@haramaya.et',
+      phone: '+251911223348',
+      displayName: 'Yohannes Barbershop',
+      status: 'active',
+      passwordHash: defaultPasswordHash,
+      emailVerified: true,
+      memberships: {
+        create: {
+          campusId: haramaya.id,
+          role: CampusRole.merchant,
+        },
+      },
+    },
+  });
+
+  const salonMerchant = await prisma.user.upsert({
+    where: { email: 'salon@haramaya.et' },
+    update: { passwordHash: defaultPasswordHash, emailVerified: true },
+    create: {
+      email: 'salon@haramaya.et',
+      phone: '+251911223349',
+      displayName: 'Selam Beauty Salon',
+      status: 'active',
+      passwordHash: defaultPasswordHash,
+      emailVerified: true,
       memberships: {
         create: {
           campusId: haramaya.id,
@@ -63,13 +160,14 @@ async function main() {
 
   const studentUser = await prisma.user.upsert({
     where: { email: 'student@haramaya.edu.et' },
-    update: { passwordHash: defaultPasswordHash },
+    update: { passwordHash: defaultPasswordHash, emailVerified: true },
     create: {
       email: 'student@haramaya.edu.et',
       phone: '+251922334455',
       displayName: 'Tigist Haile',
       status: 'active',
       passwordHash: defaultPasswordHash,
+      emailVerified: true,
       memberships: {
         create: {
           campusId: haramaya.id,
@@ -81,13 +179,14 @@ async function main() {
 
   const driverUser = await prisma.user.upsert({
     where: { email: 'driver@campusflow.et' },
-    update: { passwordHash: defaultPasswordHash },
+    update: { passwordHash: defaultPasswordHash, emailVerified: true },
     create: {
       email: 'driver@campusflow.et',
       phone: '+251933445566',
       displayName: 'Mulualem Tesfaye',
       status: 'active',
       passwordHash: defaultPasswordHash,
+      emailVerified: true,
       memberships: {
         create: {
           campusId: haramaya.id,
@@ -96,7 +195,7 @@ async function main() {
       },
     },
   });
-  console.log('Test users created (admin, merchant, student)');
+  console.log('Test users created (admin, merchants, student, driver)');
 
   // 3. Create Categories
   const foodCategory = await prisma.category.upsert({
@@ -129,6 +228,66 @@ async function main() {
     },
   });
 
+  const groceryCategory = await prisma.category.upsert({
+    where: {
+      campusId_slug: {
+        campusId: haramaya.id,
+        slug: 'groceries',
+      },
+    },
+    update: {},
+    create: {
+      campusId: haramaya.id,
+      name: 'Groceries & Essentials',
+      slug: 'groceries',
+    },
+  });
+
+  const laundryCategory = await prisma.category.upsert({
+    where: {
+      campusId_slug: {
+        campusId: haramaya.id,
+        slug: 'laundry',
+      },
+    },
+    update: {},
+    create: {
+      campusId: haramaya.id,
+      name: 'Laundry Services',
+      slug: 'laundry',
+    },
+  });
+
+  const fitnessCategory = await prisma.category.upsert({
+    where: {
+      campusId_slug: {
+        campusId: haramaya.id,
+        slug: 'fitness',
+      },
+    },
+    update: {},
+    create: {
+      campusId: haramaya.id,
+      name: 'Fitness & Gym',
+      slug: 'fitness',
+    },
+  });
+
+  const groomingCategory = await prisma.category.upsert({
+    where: {
+      campusId_slug: {
+        campusId: haramaya.id,
+        slug: 'grooming',
+      },
+    },
+    update: {},
+    create: {
+      campusId: haramaya.id,
+      name: 'Grooming Services',
+      slug: 'grooming',
+    },
+  });
+
   // 4. Create Pilot Business
   let business = await prisma.business.findFirst({
     where: { name: 'Haramaya Campus Cafe & Snack', campusId: haramaya.id },
@@ -148,7 +307,7 @@ async function main() {
             {
               name: 'Special Buna (Coffee)',
               description: 'Freshly brewed traditional Ethiopian coffee.',
-              imageUrl: '/uploads/products/buna.jpg',
+              imageUrl: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=400&h=300&fit=crop',
               priceMinor: BigInt(2500), // 25.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -157,7 +316,7 @@ async function main() {
             {
               name: 'Ful with Egg and Bread',
               description: 'Hearty fava bean stew served with fresh bread.',
-              imageUrl: '/uploads/products/ful-egg-bread.jpg',
+              imageUrl: 'https://images.unsplash.com/photo-1541519227354-08fa5d50c44d?w=400&h=300&fit=crop',
               priceMinor: BigInt(8000), // 80.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -168,12 +327,12 @@ async function main() {
       },
     });
     console.log(`Pilot business seeded: ${business.name}`);
-  } else if (business.type === BusinessType.shop) {
+  } else {
     business = await prisma.business.update({
       where: { id: business.id },
-      data: { type: BusinessType.lounge },
+      data: { ownerId: merchantUser.id, type: BusinessType.lounge },
     });
-    console.log(`Updated business type to lounge: ${business.name}`);
+    console.log(`Updated business owner and type: ${business.name}`);
   }
 
   let stationeryBiz = await prisma.business.findFirst({
@@ -194,7 +353,7 @@ async function main() {
             {
               name: 'A4 Double-Sided Thesis Printing & Spiral Binding',
               description: 'Laser high-speed printing with protective transparent cover.',
-              imageUrl: '/uploads/products/thesis-binding.jpg',
+              imageUrl: 'https://images.unsplash.com/photo-1505664194779-8b74394b95c6?w=400&h=300&fit=crop',
               priceMinor: BigInt(6000), // 60.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -203,7 +362,7 @@ async function main() {
             {
               name: 'Casio Scientific Calculator FX-991ES',
               description: 'Essential calculator for engineering and science faculties.',
-              imageUrl: '/uploads/products/casio-calculator.jpg',
+              imageUrl: 'https://images.unsplash.com/photo-1635350640668-65b8dd2d06a1?w=400&h=300&fit=crop',
               priceMinor: BigInt(45000), // 450.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -212,7 +371,7 @@ async function main() {
             {
               name: 'Examination Pen & Highlighter 5-Pack',
               description: 'Smooth writing ballpoint pens approved for university exams.',
-              imageUrl: '/uploads/products/exam-pens.jpg',
+              imageUrl: 'https://images.unsplash.com/photo-1585336261022-8803b1090b9f?w=400&h=300&fit=crop',
               priceMinor: BigInt(5000), // 50.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -223,12 +382,12 @@ async function main() {
       },
     });
     console.log(`Stationery business seeded: ${stationeryBiz.name}`);
-  } else if (stationeryBiz.type === BusinessType.shop) {
+  } else {
     stationeryBiz = await prisma.business.update({
       where: { id: stationeryBiz.id },
-      data: { type: BusinessType.stationery },
+      data: { type: BusinessType.stationery, ownerId: merchantUser.id },
     });
-    console.log(`Updated business type to stationery: ${stationeryBiz.name}`);
+    console.log(`Updated stationery business: ${stationeryBiz.name}`);
   }
 
   let techBiz = await prisma.business.findFirst({
@@ -249,7 +408,7 @@ async function main() {
             {
               name: 'Laptop OS & Software Diagnostics',
               description: 'Virus removal, Windows/Linux dual boot, and driver restoration.',
-              imageUrl: '/uploads/products/laptop-diagnostics.jpg',
+              imageUrl: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400&h=300&fit=crop',
               priceMinor: BigInt(15000), // 150.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -258,7 +417,7 @@ async function main() {
             {
               name: 'Fast Charging USB-C Data Cable (65W)',
               description: 'Braided durable cable for laptops and smartphones.',
-              imageUrl: '/uploads/products/usbc-cable.jpg',
+              imageUrl: 'https://images.unsplash.com/photo-1625948515291-69613d1039ee?w=400&h=300&fit=crop',
               priceMinor: BigInt(18000), // 180.00 ETB
               currency: 'ETB',
               isAvailable: true,
@@ -269,6 +428,262 @@ async function main() {
       },
     });
     console.log(`Tech repair business seeded: ${techBiz.name}`);
+  } else {
+    techBiz = await prisma.business.update({
+      where: { id: techBiz.id },
+      data: { ownerId: merchantUser.id },
+    });
+    console.log(`Updated tech business: ${techBiz.name}`);
+  }
+
+  // Supermarket Business
+  let supermarketBiz = await prisma.business.findFirst({
+    where: { name: 'Haramaya Campus Supermarket', campusId: haramaya.id },
+  });
+
+  if (!supermarketBiz) {
+    supermarketBiz = await prisma.business.create({
+      data: {
+        campusId: haramaya.id,
+        ownerId: supermarketMerchant.id,
+        name: 'Haramaya Campus Supermarket',
+        description: 'Full-service campus supermarket with groceries, snacks, and daily essentials.',
+        type: BusinessType.supermarket,
+        status: BusinessStatus.verified,
+        products: {
+          create: [
+            {
+              name: 'Fresh Bread (1 Loaf)',
+              description: 'Daily fresh baked bread from local bakery.',
+              imageUrl: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&h=300&fit=crop',
+              priceMinor: BigInt(3500), // 35.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: groceryCategory.id,
+            },
+            {
+              name: 'Milk (1 Liter)',
+              description: 'Fresh pasteurized milk.',
+              imageUrl: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=400&h=300&fit=crop',
+              priceMinor: BigInt(4500), // 45.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: groceryCategory.id,
+            },
+            {
+              name: 'Bottled Water (6 Pack)',
+              description: '6-pack of 1L purified water bottles.',
+              imageUrl: 'https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=400&h=300&fit=crop',
+              priceMinor: BigInt(6000), // 60.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: groceryCategory.id,
+            },
+          ],
+        },
+      },
+    });
+    console.log(`Supermarket business seeded: ${supermarketBiz.name}`);
+  }
+
+  // Laundry Business
+  let laundryBiz = await prisma.business.findFirst({
+    where: { name: 'Zelalem Campus Laundry', campusId: haramaya.id },
+  });
+
+  if (!laundryBiz) {
+    laundryBiz = await prisma.business.create({
+      data: {
+        campusId: haramaya.id,
+        ownerId: laundryMerchant.id,
+        name: 'Zelalem Campus Laundry',
+        description: 'Professional laundry and dry cleaning services for students and staff.',
+        type: BusinessType.laundry,
+        status: BusinessStatus.verified,
+        products: {
+          create: [
+            {
+              name: 'Wash & Fold (per kg)',
+              description: 'Professional wash, dry, and fold service.',
+              imageUrl: 'https://images.unsplash.com/photo-1582725905035-1e3b3b5c59c6?w=400&h=300&fit=crop',
+              priceMinor: BigInt(3000), // 30.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: laundryCategory.id,
+            },
+            {
+              name: 'Dry Cleaning (per item)',
+              description: 'Premium dry cleaning for delicate garments.',
+              imageUrl: 'https://images.unsplash.com/photo-1558334616-98d944a1e62d?w=400&h=300&fit=crop',
+              priceMinor: BigInt(8500), // 85.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: laundryCategory.id,
+            },
+            {
+              name: 'Ironing Service (per item)',
+              description: 'Professional steam ironing.',
+              imageUrl: 'https://images.unsplash.com/photo-1530504025111-b26e03f77f0b?w=400&h=300&fit=crop',
+              priceMinor: BigInt(2500), // 25.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: laundryCategory.id,
+            },
+          ],
+        },
+      },
+    });
+    console.log(`Laundry business seeded: ${laundryBiz.name}`);
+  }
+
+  // Gym Business
+  let gymBiz = await prisma.business.findFirst({
+    where: { name: 'Dawit Campus Fitness Center', campusId: haramaya.id },
+  });
+
+  if (!gymBiz) {
+    gymBiz = await prisma.business.create({
+      data: {
+        campusId: haramaya.id,
+        ownerId: gymMerchant.id,
+        name: 'Dawit Campus Fitness Center',
+        description: 'Modern gym with cardio equipment, weights, and personal training.',
+        type: BusinessType.gym,
+        status: BusinessStatus.verified,
+        products: {
+          create: [
+            {
+              name: 'Monthly Gym Membership',
+              description: 'Unlimited access to gym facilities for one month.',
+              imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&h=300&fit=crop',
+              priceMinor: BigInt(25000), // 250.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: fitnessCategory.id,
+            },
+            {
+              name: 'Personal Training Session (1 Hour)',
+              description: 'One-on-one personal training with certified trainer.',
+              imageUrl: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=400&h=300&fit=crop',
+              priceMinor: BigInt(12000), // 120.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: fitnessCategory.id,
+            },
+            {
+              name: 'Day Pass',
+              description: 'Single day access to gym facilities.',
+              imageUrl: 'https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=400&h=300&fit=crop',
+              priceMinor: BigInt(5000), // 50.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: fitnessCategory.id,
+            },
+          ],
+        },
+      },
+    });
+    console.log(`Gym business seeded: ${gymBiz.name}`);
+  }
+
+  // Barbershop Business
+  let barbershopBiz = await prisma.business.findFirst({
+    where: { name: 'Yohannes Campus Barbershop', campusId: haramaya.id },
+  });
+
+  if (!barbershopBiz) {
+    barbershopBiz = await prisma.business.create({
+      data: {
+        campusId: haramaya.id,
+        ownerId: barbershopMerchant.id,
+        name: 'Yohannes Campus Barbershop',
+        description: 'Professional haircut and grooming services for men.',
+        type: BusinessType.barbershop_male,
+        status: BusinessStatus.verified,
+        products: {
+          create: [
+            {
+              name: 'Classic Haircut',
+              description: 'Professional haircut with styling.',
+              imageUrl: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?w=400&h=300&fit=crop',
+              priceMinor: BigInt(5500), // 55.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: groomingCategory.id,
+            },
+            {
+              name: 'Beard Trim & Shape',
+              description: 'Beard trimming and shaping service.',
+              imageUrl: 'https://images.unsplash.com/photo-1622287162716-f311baa1a2b8?w=400&h=300&fit=crop',
+              priceMinor: BigInt(3500), // 35.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: groomingCategory.id,
+            },
+            {
+              name: 'Hot Towel Shave',
+              description: 'Traditional hot towel shave.',
+              imageUrl: 'https://images.unsplash.com/photo-1599351434202-1d3701bcd4c9?w=400&h=300&fit=crop',
+              priceMinor: BigInt(6500), // 65.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: groomingCategory.id,
+            },
+          ],
+        },
+      },
+    });
+    console.log(`Barbershop business seeded: ${barbershopBiz.name}`);
+  }
+
+  // Salon Business
+  let salonBiz = await prisma.business.findFirst({
+    where: { name: 'Selam Beauty Salon', campusId: haramaya.id },
+  });
+
+  if (!salonBiz) {
+    salonBiz = await prisma.business.create({
+      data: {
+        campusId: haramaya.id,
+        ownerId: salonMerchant.id,
+        name: 'Selam Beauty Salon',
+        description: 'Full-service beauty salon for women including hair, nails, and skincare.',
+        type: BusinessType.salon_female,
+        status: BusinessStatus.verified,
+        products: {
+          create: [
+            {
+              name: 'Hair Styling & Blowout',
+              description: 'Professional hair styling and blow dry.',
+              imageUrl: 'https://images.unsplash.com/photo-1562322140-8baeececf3df?w=400&h=300&fit=crop',
+              priceMinor: BigInt(7500), // 75.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: groomingCategory.id,
+            },
+            {
+              name: 'Manicure Service',
+              description: 'Professional manicure with nail polish.',
+              imageUrl: 'https://images.unsplash.com/photo-1604654894610-df6b08468385?w=400&h=300&fit=crop',
+              priceMinor: BigInt(4500), // 45.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: groomingCategory.id,
+            },
+            {
+              name: 'Pedicure Service',
+              description: 'Relaxing pedicure with foot massage.',
+              imageUrl: 'https://images.unsplash.com/photo-1519014816548-bf5fe059e98b?w=400&h=300&fit=crop',
+              priceMinor: BigInt(5500), // 55.00 ETB
+              currency: 'ETB',
+              isAvailable: true,
+              categoryId: groomingCategory.id,
+            },
+          ],
+        },
+      },
+    });
+    console.log(`Salon business seeded: ${salonBiz.name}`);
   }
 
   // Ensure every business has a full menu catalog (>10 items each).
@@ -282,55 +697,145 @@ async function main() {
       businessName: 'Haramaya Campus Cafe & Snack',
       categoryId: foodCategory.id,
       products: [
-        { name: 'Special Buna (Coffee)', description: 'Freshly brewed traditional Ethiopian coffee.', priceMinor: BigInt(2500), imageUrl: '/uploads/products/buna.jpg' },
-        { name: 'Ful with Egg and Bread', description: 'Hearty fava bean stew served with fresh bread.', priceMinor: BigInt(8000), imageUrl: '/uploads/products/ful-egg-bread.jpg' },
-        { name: 'Kitfo (Minced Beef, Mild)', description: 'Traditional Ethiopian kitfo served with injera.', priceMinor: BigInt(12000), imageUrl: '/uploads/products/kitfo.jpg' },
-        { name: 'Beef Tibs', description: 'Sautéed beef cubes with onions, peppers, and rosemary.', priceMinor: BigInt(14000), imageUrl: '/uploads/products/tibs.jpg' },
-        { name: 'Gomen (Collard Greens)', description: 'Slow-cooked collard greens with garlic and ginger.', priceMinor: BigInt(9000), imageUrl: '/uploads/products/gomen.jpg' },
-        { name: 'Firfir (Spiced Shredded Flatbread)', description: 'Fiery firfir with berbere and served with yogurt.', priceMinor: BigInt(9500), imageUrl: '/uploads/products/firfir.jpg' },
-        { name: 'Sizzling Tibs Platter', description: 'Large sharing platter of tibs with onions and awaze.', priceMinor: BigInt(22000), imageUrl: '/uploads/products/sizzling-tibs.jpg' },
-        { name: 'Berbere Chicken', description: 'Grilled chicken breast coated in house berbere spice.', priceMinor: BigInt(13000), imageUrl: '/uploads/products/berbere-chicken.jpg' },
-        { name: 'Macaroni Cheese Bake', description: 'Baked macaroni with a creamy cheese sauce.', priceMinor: BigInt(11000), imageUrl: '/uploads/products/mac-cheese.jpg' },
-        { name: 'Ijuice (Papaya & Avocado)', description: 'Refreshing blended Ethiopian-style juice.', priceMinor: BigInt(6000), imageUrl: '/uploads/products/ijus.jpg' },
-        { name: 'Mango Juice', description: 'Fresh mango juice, no added sugar.', priceMinor: BigInt(5500), imageUrl: '/uploads/products/mango-juice.jpg' },
-        { name: 'Sambusa (6 Pieces)', description: 'Crispy fried pastries stuffed with spiced lentils.', priceMinor: BigInt(7000), imageUrl: '/uploads/products/sambusa.jpg' },
-        { name: 'Croissant & Tea Breakfast', description: 'Fresh croissant with a cup of Ethiopian tea.', priceMinor: BigInt(8500), imageUrl: '/uploads/products/croissant-tea.jpg' },
+        { name: 'Special Buna (Coffee)', description: 'Freshly brewed traditional Ethiopian coffee.', priceMinor: BigInt(2500), imageUrl: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=400&h=300&fit=crop' },
+        { name: 'Ful with Egg and Bread', description: 'Hearty fava bean stew served with fresh bread.', priceMinor: BigInt(8000), imageUrl: 'https://images.unsplash.com/photo-1541519227354-08fa5d50c44d?w=400&h=300&fit=crop' },
+        { name: 'Kitfo (Minced Beef, Mild)', description: 'Traditional Ethiopian kitfo served with injera.', priceMinor: BigInt(12000), imageUrl: 'https://images.unsplash.com/photo-1603360946369-dc9bb6258143?w=400&h=300&fit=crop' },
+        { name: 'Beef Tibs', description: 'Sautéed beef cubes with onions, peppers, and rosemary.', priceMinor: BigInt(14000), imageUrl: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=400&h=300&fit=crop' },
+        { name: 'Gomen (Collard Greens)', description: 'Slow-cooked collard greens with garlic and ginger.', priceMinor: BigInt(9000), imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=400&h=300&fit=crop' },
+        { name: 'Firfir (Spiced Shredded Flatbread)', description: 'Fiery firfir with berbere and served with yogurt.', priceMinor: BigInt(9500), imageUrl: 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=400&h=300&fit=crop' },
+        { name: 'Sizzling Tibs Platter', description: 'Large sharing platter of tibs with onions and awaze.', priceMinor: BigInt(22000), imageUrl: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&h=300&fit=crop' },
+        { name: 'Berbere Chicken', description: 'Grilled chicken breast coated in house berbere spice.', priceMinor: BigInt(13000), imageUrl: 'https://images.unsplash.com/photo-1598103442097-8b74394b95c6?w=400&h=300&fit=crop' },
+        { name: 'Macaroni Cheese Bake', description: 'Baked macaroni with a creamy cheese sauce.', priceMinor: BigInt(11000), imageUrl: 'https://images.unsplash.com/photo-1543339308-43e59d6b73a6?w=400&h=300&fit=crop' },
+        { name: 'Avocado Juice', description: 'Refreshing blended Ethiopian-style juice.', priceMinor: BigInt(6000), imageUrl: 'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=400&h=300&fit=crop' },
+        { name: 'Mango Juice', description: 'Fresh mango juice, no added sugar.', priceMinor: BigInt(5500), imageUrl: 'https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?w=400&h=300&fit=crop' },
+        { name: 'Sambusa (6 Pieces)', description: 'Crispy fried pastries stuffed with spiced lentils.', priceMinor: BigInt(7000), imageUrl: 'https://images.unsplash.com/photo-1574484284008-8386d68ef5f0?w=400&h=300&fit=crop' },
+        { name: 'Croissant & Tea Breakfast', description: 'Fresh croissant with a cup of Ethiopian tea.', priceMinor: BigInt(8500), imageUrl: 'https://images.unsplash.com/photo-1555507036-ab1f4038808d?w=400&h=300&fit=crop' },
       ],
     },
     {
       businessName: 'Afras Campus Stationery & Thesis Binding',
       categoryId: printingCategory.id,
       products: [
-        { name: 'A4 Double-Sided Thesis Printing & Spiral Binding', description: 'Laser high-speed printing with protective transparent cover.', priceMinor: BigInt(6000), imageUrl: '/uploads/products/thesis-binding.jpg' },
-        { name: 'Casio Scientific Calculator FX-991ES', description: 'Essential calculator for engineering and science faculties.', priceMinor: BigInt(45000), imageUrl: '/uploads/products/casio-calculator.jpg' },
-        { name: 'Examination Pen & Highlighter 5-Pack', description: 'Smooth writing ballpoint pens approved for university exams.', priceMinor: BigInt(5000), imageUrl: '/uploads/products/exam-pens.jpg' },
-        { name: 'A4 Color Photocopy (50 Pages)', description: 'Vivid color copies on premium 80gsm paper.', priceMinor: BigInt(7500), imageUrl: '/uploads/products/photocopy.jpg' },
-        { name: 'Hardcover Thesis Binding', description: 'Premium hardcover binding with gold-foil title.', priceMinor: BigInt(18000), imageUrl: '/uploads/products/hardcover.jpg' },
-        { name: 'A4 Laminating (per sheet)', description: 'Durable thermal lamination for documents and photos.', priceMinor: BigInt(4000), imageUrl: '/uploads/products/laminating.jpg' },
-        { name: 'A4 Graph Paper Notebook', description: '100-page squared notebook for engineering drawings.', priceMinor: BigInt(6500), imageUrl: '/uploads/products/graph-notebook.jpg' },
-        { name: 'Scientific Ruler 30cm', description: 'Transparent ruler with cm/mm and inch markings.', priceMinor: BigInt(3500), imageUrl: '/uploads/products/ruler.jpg' },
-        { name: 'Geometry Set (Compass & Protractor)', description: 'Complete drafting set for technical drawing.', priceMinor: BigInt(12000), imageUrl: '/uploads/products/geometry-set.jpg' },
-        { name: 'Whiteboard Markers 4-Pack', description: 'Low-odor dry-erase markers in assorted colors.', priceMinor: BigInt(4500), imageUrl: '/uploads/products/markers.jpg' },
-        { name: 'Heavy-Duty Stapler & Staples', description: 'Desktop stapler with 1000 stainless staples.', priceMinor: BigInt(8000), imageUrl: '/uploads/products/stapler.jpg' },
-        { name: 'Eraser & Correction Fluid Set', description: 'School-grade eraser with quick-dry correction pen.', priceMinor: BigInt(3000), imageUrl: '/uploads/products/eraser.jpg' },
+        { name: 'A4 Double-Sided Thesis Printing & Spiral Binding', description: 'Laser high-speed printing with protective transparent cover.', priceMinor: BigInt(6000), imageUrl: 'https://images.unsplash.com/photo-1505664194779-8beaceb93744?w=400&h=300&fit=crop' },
+        { name: 'Casio Scientific Calculator FX-991ES', description: 'Essential calculator for engineering and science faculties.', priceMinor: BigInt(45000), imageUrl: 'https://images.unsplash.com/photo-1635350640668-65b8dd2d06a1?w=400&h=300&fit=crop' },
+        { name: 'Examination Pen & Highlighter 5-Pack', description: 'Smooth writing ballpoint pens approved for university exams.', priceMinor: BigInt(5000), imageUrl: 'https://images.unsplash.com/photo-1585336261022-8803b1090b9f?w=400&h=300&fit=crop' },
+        { name: 'A4 Color Photocopy (50 Pages)', description: 'Vivid color copies on premium 80gsm paper.', priceMinor: BigInt(7500), imageUrl: 'https://images.unsplash.com/photo-1568219557169-402664673868?w=400&h=300&fit=crop' },
+        { name: 'Hardcover Thesis Binding', description: 'Premium hardcover binding with gold-foil title.', priceMinor: BigInt(18000), imageUrl: 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=300&fit=crop' },
+        { name: 'A4 Laminating (per sheet)', description: 'Durable thermal lamination for documents and photos.', priceMinor: BigInt(4000), imageUrl: 'https://images.unsplash.com/photo-1572014333245-0c97d6d68a84?w=400&h=300&fit=crop' },
+        { name: 'A4 Graph Paper Notebook', description: '100-page squared notebook for engineering drawings.', priceMinor: BigInt(6500), imageUrl: 'https://images.unsplash.com/photo-1531346878377-a5be20888e57?w=400&h=300&fit=crop' },
+        { name: 'Scientific Ruler 30cm', description: 'Transparent ruler with cm/mm and inch markings.', priceMinor: BigInt(3500), imageUrl: 'https://images.unsplash.com/photo-1585927426216-7f5c7d6e309e?w=400&h=300&fit=crop' },
+        { name: 'Geometry Set (Compass & Protractor)', description: 'Complete drafting set for technical drawing.', priceMinor: BigInt(12000), imageUrl: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=400&h=300&fit=crop' },
+        { name: 'Whiteboard Markers 4-Pack', description: 'Low-odor dry-erase markers in assorted colors.', priceMinor: BigInt(4500), imageUrl: 'https://images.unsplash.com/photo-1585336260928-260d7e457925?w=400&h=300&fit=crop' },
+        { name: 'Heavy-Duty Stapler & Staples', description: 'Desktop stapler with 1000 stainless staples.', priceMinor: BigInt(8000), imageUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400&h=300&fit=crop' },
+        { name: 'Eraser & Correction Fluid Set', description: 'School-grade eraser with quick-dry correction pen.', priceMinor: BigInt(3000), imageUrl: 'https://images.unsplash.com/photo-1585336260928-260d7e457925?w=400&h=300&fit=crop' },
       ],
     },
     {
       businessName: 'Haramaya Campus Tech & Electronics',
       categoryId: printingCategory.id,
       products: [
-        { name: 'Laptop OS & Software Diagnostics', description: 'Virus removal, Windows/Linux dual boot, and driver restoration.', priceMinor: BigInt(15000), imageUrl: '/uploads/products/laptop-diagnostics.jpg' },
-        { name: 'Fast Charging USB-C Data Cable (65W)', description: 'Braided durable cable for laptops and smartphones.', priceMinor: BigInt(18000), imageUrl: '/uploads/products/usbc-cable.jpg' },
-        { name: 'Phone Screen Replacement (iPhone 11)', description: 'OEM-quality LCD assembly with 30-day warranty.', priceMinor: BigInt(55000), imageUrl: '/uploads/products/phone-screen.jpg' },
-        { name: 'RAM Upgrade to 8GB DDR4', description: 'Installation of 8GB laptop memory stick.', priceMinor: BigInt(12000), imageUrl: '/uploads/products/ram-upgrade.jpg' },
-        { name: 'SSD Upgrade 512GB', description: 'Cloning and installation of a 512GB SATA SSD.', priceMinor: BigInt(28000), imageUrl: '/uploads/products/ssd-upgrade.jpg' },
-        { name: 'Wireless Optical Mouse', description: '2.4GHz wireless mouse with silent clicks.', priceMinor: BigInt(15000), imageUrl: '/uploads/products/mouse.jpg' },
-        { name: 'USB Flash Drive 64GB', description: 'USB 3.0 flash drive for assignments and backups.', priceMinor: BigInt(22000), imageUrl: '/uploads/products/flash-drive.jpg' },
-        { name: 'Laptop Cooling Pad', description: 'Dual-fan cooling pad with adjustable height.', priceMinor: BigInt(14000), imageUrl: '/uploads/products/cooling-pad.jpg' },
-        { name: 'Fast Charger 25W USB-C', description: 'PD-compatible fast charger for phones and tablets.', priceMinor: BigInt(16000), imageUrl: '/uploads/products/charger.jpg' },
-        { name: 'Wired Earphones with Mic', description: 'In-ear earphones with inline microphone.', priceMinor: BigInt(9000), imageUrl: '/uploads/products/earphones.jpg' },
-        { name: 'Power Bank 10000mAh', description: 'Slim power bank with dual USB outputs.', priceMinor: BigInt(32000), imageUrl: '/uploads/products/power-bank.jpg' },
-        { name: 'HDMI Cable 2m', description: 'High-speed HDMI cable for projectors and monitors.', priceMinor: BigInt(13000), imageUrl: '/uploads/products/hdmi.jpg' },
+        { name: 'Laptop OS & Software Diagnostics', description: 'Virus removal, Windows/Linux dual boot, and driver restoration.', priceMinor: BigInt(15000), imageUrl: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=400&h=300&fit=crop' },
+        { name: 'Fast Charging USB-C Data Cable (65W)', description: 'Braided durable cable for laptops and smartphones.', priceMinor: BigInt(18000), imageUrl: 'https://images.unsplash.com/photo-1625948515291-69613d1039ee?w=400&h=300&fit=crop' },
+        { name: 'Phone Screen Replacement (iPhone 11)', description: 'OEM-quality LCD assembly with 30-day warranty.', priceMinor: BigInt(55000), imageUrl: 'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=400&h=300&fit=crop' },
+        { name: 'RAM Upgrade to 8GB DDR4', description: 'Installation of 8GB laptop memory stick.', priceMinor: BigInt(12000), imageUrl: 'https://images.unsplash.com/photo-1562976540-1502c2145186?w=400&h=300&fit=crop' },
+        { name: 'SSD Upgrade 512GB', description: 'Cloning and installation of a 512GB SATA SSD.', priceMinor: BigInt(28000), imageUrl: 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?w=400&h=300&fit=crop' },
+        { name: 'Wireless Optical Mouse', description: '2.4GHz wireless mouse with silent clicks.', priceMinor: BigInt(15000), imageUrl: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=400&h=300&fit=crop' },
+        { name: 'USB Flash Drive 64GB', description: 'USB 3.0 flash drive for assignments and backups.', priceMinor: BigInt(22000), imageUrl: 'https://images.unsplash.com/photo-1618410320928-25229d725471?w=400&h=300&fit=crop' },
+        { name: 'Laptop Cooling Pad', description: 'Dual-fan cooling pad with adjustable height.', priceMinor: BigInt(14000), imageUrl: 'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=400&h=300&fit=crop' },
+        { name: 'Fast Charger 25W USB-C', description: 'PD-compatible fast charger for phones and tablets.', priceMinor: BigInt(16000), imageUrl: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=400&h=300&fit=crop' },
+        { name: 'Wired Earphones with Mic', description: 'In-ear earphones with inline microphone.', priceMinor: BigInt(9000), imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=300&fit=crop' },
+        { name: 'Power Bank 10000mAh', description: 'Slim power bank with dual USB outputs.', priceMinor: BigInt(32000), imageUrl: 'https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?w=400&h=300&fit=crop' },
+        { name: 'HDMI Cable 2m', description: 'High-speed HDMI cable for projectors and monitors.', priceMinor: BigInt(13000), imageUrl: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400&h=300&fit=crop' },
+      ],
+    },
+    {
+      businessName: 'Haramaya Campus Supermarket',
+      categoryId: groceryCategory.id,
+      products: [
+        { name: 'Fresh Bread (1 Loaf)', description: 'Daily fresh baked bread from local bakery.', priceMinor: BigInt(3500), imageUrl: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=400&h=300&fit=crop' },
+        { name: 'Milk (1 Liter)', description: 'Fresh pasteurized milk.', priceMinor: BigInt(4500), imageUrl: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?w=400&h=300&fit=crop' },
+        { name: 'Bottled Water (6 Pack)', description: '6-pack of 1L purified water bottles.', priceMinor: BigInt(6000), imageUrl: 'https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=400&h=300&fit=crop' },
+        { name: 'Eggs (12 Pack)', description: 'Fresh farm eggs.', priceMinor: BigInt(5500), imageUrl: 'https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=400&h=300&fit=crop' },
+        { name: 'Rice (2kg)', description: 'Premium white rice.', priceMinor: BigInt(8500), imageUrl: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=400&h=300&fit=crop' },
+        { name: 'Cooking Oil (1 Liter)', description: 'Vegetable cooking oil.', priceMinor: BigInt(9500), imageUrl: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?w=400&h=300&fit=crop' },
+        { name: 'Sugar (1kg)', description: 'White refined sugar.', priceMinor: BigInt(6000), imageUrl: 'https://images.unsplash.com/photo-1584695964117-cf1947343942?w=400&h=300&fit=crop' },
+        { name: 'Pasta (500g)', description: 'Italian spaghetti pasta.', priceMinor: BigInt(3500), imageUrl: 'https://images.unsplash.com/photo-1551462147-ff9094a490a5?w=400&h=300&fit=crop' },
+        { name: 'Canned Tomatoes (400g)', description: 'Whole peeled tomatoes.', priceMinor: BigInt(4000), imageUrl: 'https://images.unsplash.com/photo-1546470427-227c7369a9b3?w=400&h=300&fit=crop' },
+        { name: 'Instant Coffee (100g)', description: 'Soluble coffee powder.', priceMinor: BigInt(6500), imageUrl: 'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=400&h=300&fit=crop' },
+        { name: 'Tea Bags (25 Pack)', description: 'Black tea bags.', priceMinor: BigInt(4500), imageUrl: 'https://images.unsplash.com/photo-1564890369478-c89ca6d9cde9?w=400&h=300&fit=crop' },
+        { name: 'Biscuits (Pack)', description: 'Assorted cookies.', priceMinor: BigInt(4000), imageUrl: 'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?w=400&h=300&fit=crop' },
+      ],
+    },
+    {
+      businessName: 'Zelalem Campus Laundry',
+      categoryId: laundryCategory.id,
+      products: [
+        { name: 'Wash & Fold (per kg)', description: 'Professional wash, dry, and fold service.', priceMinor: BigInt(3000), imageUrl: 'https://images.unsplash.com/photo-1582725905035-1e3b3b5c59c6?w=400&h=300&fit=crop' },
+        { name: 'Dry Cleaning (per item)', description: 'Premium dry cleaning for delicate garments.', priceMinor: BigInt(8500), imageUrl: 'https://images.unsplash.com/photo-1558334616-98d944a1e62d?w=400&h=300&fit=crop' },
+        { name: 'Ironing Service (per item)', description: 'Professional steam ironing.', priceMinor: BigInt(2500), imageUrl: 'https://images.unsplash.com/photo-1530504025111-b26e03f77f0b?w=400&h=300&fit=crop' },
+        { name: 'Bed Sheet Laundering (Set)', description: 'Washing and ironing of bed sheet set.', priceMinor: BigInt(7000), imageUrl: 'https://images.unsplash.com/photo-1631679706909-1844bbd07221?w=400&h=300&fit=crop' },
+        { name: 'Comforter Cleaning', description: 'Deep cleaning of comforters and duvets.', priceMinor: BigInt(12000), imageUrl: 'https://images.unsplash.com/photo-1592770689527-c3e99b4723a7?w=400&h=300&fit=crop' },
+        { name: 'Blanket Washing', description: 'Large blanket washing service.', priceMinor: BigInt(9000), imageUrl: 'https://images.unsplash.com/photo-1585868257613-29a822950c7c?w=400&h=300&fit=crop' },
+        { name: 'Towel Service (Set)', description: 'Towel washing and folding.', priceMinor: BigInt(5500), imageUrl: 'https://images.unsplash.com/photo-1580617531432-1a737a9a7b4c?w=400&h=300&fit=crop' },
+        { name: 'Express Wash (24 Hours)', description: 'Same-day laundry service.', priceMinor: BigInt(5000), imageUrl: 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=400&h=300&fit=crop' },
+        { name: 'Stain Treatment', description: 'Specialized stain removal.', priceMinor: BigInt(4500), imageUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&h=300&fit=crop' },
+        { name: 'Shoe Cleaning', description: 'Professional shoe cleaning.', priceMinor: BigInt(6000), imageUrl: 'https://images.unsplash.com/photo-1595950653106-6c8eb3c78e61?w=400&h=300&fit=crop' },
+        { name: 'Leather Jacket Cleaning', description: 'Specialized leather care.', priceMinor: BigInt(15000), imageUrl: 'https://images.unsplash.com/photo-1551488852-0801757c6e05?w=400&h=300&fit=crop' },
+        { name: 'Curtain Laundering', description: 'Curtain washing and ironing.', priceMinor: BigInt(10000), imageUrl: 'https://images.unsplash.com/photo-1584110929548-a65f3112ba75?w=400&h=300&fit=crop' },
+      ],
+    },
+    {
+      businessName: 'Dawit Campus Fitness Center',
+      categoryId: fitnessCategory.id,
+      products: [
+        { name: 'Monthly Gym Membership', description: 'Unlimited access to gym facilities for one month.', priceMinor: BigInt(25000), imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400&h=300&fit=crop' },
+        { name: 'Personal Training Session (1 Hour)', description: 'One-on-one personal training with certified trainer.', priceMinor: BigInt(12000), imageUrl: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?w=400&h=300&fit=crop' },
+        { name: 'Day Pass', description: 'Single day access to gym facilities.', priceMinor: BigInt(5000), imageUrl: 'https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=400&h=300&fit=crop' },
+        { name: 'Weekly Pass', description: '7-day unlimited access.', priceMinor: BigInt(15000), imageUrl: 'https://images.unsplash.com/photo-1534258936925-c58bed479fcb?w=400&h=300&fit=crop' },
+        { name: 'Semester Pass (4 Months)', description: 'Full semester gym access.', priceMinor: BigInt(80000), imageUrl: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=400&h=300&fit=crop' },
+        { name: 'Group Fitness Class', description: 'Aerobics, yoga, or dance class.', priceMinor: BigInt(3000), imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=400&h=300&fit=crop' },
+        { name: 'Boxing Session', description: '1-hour boxing training.', priceMinor: BigInt(8000), imageUrl: 'https://images.unsplash.com/photo-1549719386-74dfc4f7875f?w=400&h=300&fit=crop' },
+        { name: 'Towel Service', description: 'Clean towel provided per visit.', priceMinor: BigInt(1000), imageUrl: 'https://images.unsplash.com/photo-1580617531474-322284d7794b?w=400&h=300&fit=crop' },
+        { name: 'Locker Rental (Monthly)', description: 'Personal locker storage.', priceMinor: BigInt(3500), imageUrl: 'https://images.unsplash.com/photo-1506498420151-b91367073744?w=400&h=300&fit=crop' },
+        { name: 'Protein Shake', description: 'Post-workout protein drink.', priceMinor: BigInt(4500), imageUrl: 'https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?w=400&h=300&fit=crop' },
+        { name: 'Sports Massage (30 min)', description: 'Recovery massage service.', priceMinor: BigInt(10000), imageUrl: 'https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?w=400&h=300&fit=crop' },
+        { name: 'Fitness Assessment', description: 'Body composition and fitness evaluation.', priceMinor: BigInt(5000), imageUrl: 'https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=400&h=300&fit=crop' },
+      ],
+    },
+    {
+      businessName: 'Yohannes Campus Barbershop',
+      categoryId: groomingCategory.id,
+      products: [
+        { name: 'Classic Haircut', description: 'Professional haircut with styling.', priceMinor: BigInt(5500), imageUrl: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?w=400&h=300&fit=crop' },
+        { name: 'Beard Trim & Shape', description: 'Beard trimming and shaping service.', priceMinor: BigInt(3500), imageUrl: 'https://images.unsplash.com/photo-1622287162716-f311baa1a2b8?w=400&h=300&fit=crop' },
+        { name: 'Hot Towel Shave', description: 'Traditional hot towel shave.', priceMinor: BigInt(6500), imageUrl: 'https://images.unsplash.com/photo-1599351434202-1d3701bcd4c9?w=400&h=300&fit=crop' },
+        { name: 'Kids Haircut', description: 'Haircut for children under 12.', priceMinor: BigInt(4000), imageUrl: 'https://images.unsplash.com/photo-1580618672591-eb180b1a973f?w=400&h=300&fit=crop' },
+        { name: 'Hair Coloring', description: 'Full hair coloring service.', priceMinor: BigInt(12000), imageUrl: 'https://images.unsplash.com/photo-1562322140-8baeececf3df?w=400&h=300&fit=crop' },
+        { name: 'Hair Highlights', description: 'Partial highlights.', priceMinor: BigInt(8500), imageUrl: 'https://images.unsplash.com/photo-1560869713-7d0a29430803?w=400&h=300&fit=crop' },
+        { name: 'Scalp Treatment', description: 'Deep scalp cleansing and massage.', priceMinor: BigInt(4500), imageUrl: 'https://images.unsplash.com/photo-1604654894610-df63bc536371?w=400&h=300&fit=crop' },
+        { name: 'Hair Gel/Styling', description: 'Professional hair styling product.', priceMinor: BigInt(2000), imageUrl: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=400&h=300&fit=crop' },
+        { name: 'Hair Wash', description: 'Hair wash and blow dry.', priceMinor: BigInt(3000), imageUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&h=300&fit=crop' },
+        { name: 'Edge Up', description: 'Clean hairline shaping.', priceMinor: BigInt(2500), imageUrl: 'https://images.unsplash.com/photo-1596359393528-c0f8b6d66471?w=400&h=300&fit=crop' },
+        { name: 'Mustache Trim', description: 'Mustache grooming.', priceMinor: BigInt(2000), imageUrl: 'https://images.unsplash.com/photo-1598485273074-7599d4e0c14b?w=400&h=300&fit=crop' },
+        { name: 'Facial Treatment', description: 'Basic facial for men.', priceMinor: BigInt(7500), imageUrl: 'https://images.unsplash.com/photo-1616394584738-fc6e612e71b9?w=400&h=300&fit=crop' },
+      ],
+    },
+    {
+      businessName: 'Selam Beauty Salon',
+      categoryId: groomingCategory.id,
+      products: [
+        { name: 'Hair Styling & Blowout', description: 'Professional hair styling and blow dry.', priceMinor: BigInt(7500), imageUrl: 'https://images.unsplash.com/photo-1562322140-8baeececf3df?w=400&h=300&fit=crop' },
+        { name: 'Manicure Service', description: 'Professional manicure with nail polish.', priceMinor: BigInt(4500), imageUrl: 'https://images.unsplash.com/photo-1604654894610-df6b08468385?w=400&h=300&fit=crop' },
+        { name: 'Pedicure Service', description: 'Relaxing pedicure with foot massage.', priceMinor: BigInt(5500), imageUrl: 'https://images.unsplash.com/photo-1519014816548-bf5fe059e98b?w=400&h=300&fit=crop' },
+        { name: 'Hair Cut', description: 'Professional hair cutting and styling.', priceMinor: BigInt(8500), imageUrl: 'https://images.unsplash.com/photo-1560066984-138dadb134c1?w=400&h=300&fit=crop' },
+        { name: 'Hair Coloring', description: 'Full hair coloring service.', priceMinor: BigInt(15000), imageUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&h=300&fit=crop' },
+        { name: 'Hair Treatment', description: 'Deep conditioning treatment.', priceMinor: BigInt(6500), imageUrl: 'https://images.unsplash.com/photo-1527799820374-dcf8d9d4a386?w=400&h=300&fit=crop' },
+        { name: 'Bridal Makeup', description: 'Full bridal makeup package.', priceMinor: BigInt(25000), imageUrl: 'https://images.unsplash.com/photo-1487412912498-0447578fcca8?w=400&h=300&fit=crop' },
+        { name: 'Facial Treatment', description: 'Deep cleansing facial.', priceMinor: BigInt(8000), imageUrl: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=400&h=300&fit=crop' },
+        { name: 'Eyebrow Threading', description: 'Precise eyebrow shaping.', priceMinor: BigInt(2500), imageUrl: 'https://images.unsplash.com/photo-1588421357574-87938a78fae6?w=400&h=300&fit=crop' },
+        { name: 'Eyelash Extensions', description: 'Natural-looking lash extensions.', priceMinor: BigInt(12000), imageUrl: 'https://images.unsplash.com/photo-1519699047748-de8e457a634e?w=400&h=300&fit=crop' },
+        { name: 'Waxing Service', description: 'Full body waxing.', priceMinor: BigInt(10000), imageUrl: 'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?w=400&h=300&fit=crop' },
+        { name: 'Hair Spa', description: 'Relaxing hair spa treatment.', priceMinor: BigInt(9500), imageUrl: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&h=300&fit=crop' },
       ],
     },
   ];

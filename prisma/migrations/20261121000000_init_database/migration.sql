@@ -616,9 +616,6 @@ CREATE INDEX "idx_orders_business_status" ON "orders"("business_id", "status");
 CREATE INDEX "idx_bookings_business_start" ON "bookings"("business_id", "starts_at");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "payments_provider_provider_reference_key" ON "payments"("provider", "provider_reference");
-
--- CreateIndex
 CREATE INDEX "idx_notifications_user_created" ON "notifications"("user_id", "created_at" DESC);
 
 -- CreateIndex
@@ -631,7 +628,7 @@ CREATE UNIQUE INDEX "ticket_reservations_qr_code_key" ON "ticket_reservations"("
 CREATE INDEX "idx_reservations_passenger" ON "ticket_reservations"("passenger_id", "created_at" DESC);
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ticket_reservations_trip_id_seat_number_key" ON "ticket_reservations"("trip_id", "seat_number");
+CREATE UNIQUE INDEX "ticket_reservations_trip_id_seat_number_status_key" ON "ticket_reservations"("trip_id", "seat_number", "status");
 
 -- CreateIndex
 CREATE INDEX "idx_housing_campus_available" ON "housing_listings"("campus_id", "is_available");

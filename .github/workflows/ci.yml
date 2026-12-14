@@ -80,6 +80,9 @@ jobs:
       - name: Run Service Unit Tests
         run: pnpm test:services
 
+      - name: Run API Jest Suite
+        run: pnpm --filter @campusflow/api test
+
       - name: Run Payment Gateway Cryptography Tests
         run: pnpm test:payments
 
@@ -157,8 +160,8 @@ jobs:
 
       - name: Build API Production Image
         run: |
-          docker build -f apps/api/Dockerfile -t campusflow-api:prod --target production apps/api
+          docker build -f apps/api/Dockerfile -t campusflow-api:prod .
 
       - name: Build Web Production Image
         run: |
-          docker build -f apps/web/Dockerfile -t campusflow-web:prod --target production apps/web
+          docker build -f apps/web/Dockerfile -t campusflow-web:prod .

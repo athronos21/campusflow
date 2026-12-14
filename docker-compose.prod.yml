@@ -34,7 +34,14 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
       JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-15m}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      # Required: "simulation" is rejected at startup in production because it
+      # disables payment verification. Set to "live" (or "sandbox" for staging).
+      PAYMENT_GATEWAY_MODE: ${PAYMENT_GATEWAY_MODE}
+      # Configurable dual-sided purchase fee (basis points). Defaults: 1% / 1%.
+      PURCHASE_BUYER_FEE_BPS: ${PURCHASE_BUYER_FEE_BPS:-100}
+      PURCHASE_MERCHANT_FEE_BPS: ${PURCHASE_MERCHANT_FEE_BPS:-100}
       TELEBIRR_APP_KEY: ${TELEBIRR_APP_KEY}
       TELEBIRR_PUBLIC_KEY: ${TELEBIRR_PUBLIC_KEY}
       TELEBIRR_SHORT_CODE: ${TELEBIRR_SHORT_CODE}

@@ -157,7 +157,7 @@ async function main() {
   log('TURBO', 'Starting dev servers across monorepo packages (API + Web + Contracts)...', ANSI.blue);
 
   const isWindows = process.platform === 'win32';
-  const turboCmd = isWindows ? 'npx.cmd' : 'npx';
+  const turboCmd = isWindows ? 'pnpm.cmd' : 'pnpm';
 
   const child = spawn(turboCmd, ['turbo', 'run', 'dev'], {
     stdio: 'inherit',
