@@ -4,6 +4,41 @@ import 'api_endpoints.dart';
 import '../../services/storage_service.dart';
 
 class ApiClient {
+  static Future<bool>? _refreshInFlight;
+
+  static Future<bool> _refreshTokenOnce() {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+    final future = _performRefresh();
+    _refreshInFlight = future;
+    return future.whenComplete(() => _refreshInFlight = null);
+  }
+
+  static Future<bool> _performRefresh() async {
+    final refreshToken = await StorageService.getRefreshToken();
+    if (refreshToken == null || refreshToken.isEmpty) return false;
+
+    try {
+      // Bare Dio: this request must not go through the auth interceptor.
+      final response = await Dio(BaseOptions(baseUrl: ApiEndpoints.baseUrl)).post(
+        ApiEndpoints.refresh,
+        data: {'refreshToken': refreshToken},
+      );
+      final data = response.data;
+      final accessToken = data is Map ? data['accessToken'] : null;
+      final newRefreshToken = data is Map ? data['refreshToken'] : null;
+      if (accessToken is! String || newRefreshToken is! String) return false;
+
+      await StorageService.saveToken(accessToken);
+      await StorageService.saveRefreshToken(newRefreshToken);
+      return true;
+    } catch (_) {
+      // Refresh token is invalid/expired: force a clean re-login.
+      await StorageService.clear();
+      return false;
+    }
+  }
+
   static final Dio _dio = Dio(
     BaseOptions(
       baseUrl: ApiEndpoints.baseUrl,
@@ -15,8 +50,10 @@ class ApiClient {
         'Accept': 'application/json',
         'Accept-Encoding': 'gzip, deflate',
       },
-      // Connection pooling: keep connections alive for reuse
-      validateStatus: (status) => status != null && status < 500,
+      // Only 2xx is success. With the previous `status < 500` check, 401/403/404
+      // resolved as ordinary responses and callers silently rendered error
+      // bodies as data (and never logged out on an expired token).
+      validateStatus: (status) => status != null && status >= 200 && status < 300,
     ),
   );
 
@@ -41,29 +78,39 @@ class ApiClient {
             } catch (_) {}
             return handler.next(options);
           },
-          onError: (DioException e, handler) {
+          onError: (DioException e, handler) async {
+            // An expired access token is recoverable: exchange the refresh
+            // token once, then replay the original request.
+            if (e.response?.statusCode == 401) {
+              final refreshed = await _refreshTokenOnce();
+              if (refreshed) {
+                final requestOptions = e.requestOptions;
+                final retried = await _dio.fetch<dynamic>(requestOptions);
+                return handler.resolve(retried);
+              }
+            }
             return handler.next(e);
           },
         ),
       );
 
-      // Response cache interceptor: cache GET responses for 5 minutes
-      // Reduces redundant API calls on slow or expensive mobile networks
+      // Response cache interceptor: caches GET responses to cut redundant
+      // calls on slow/expensive mobile networks.
+      // The cache key includes the Authorization header so cached responses
+      // can never be served across user sessions on a shared device.
+      // Keep the stale window short: wallet/order screens must not show
+      // minutes-old balances.
       _dio.interceptors.add(
         DioCacheInterceptor(
           options: CacheOptions(
-            store: DioCacheStore(),
+            store: MemCacheStore(),
             policy: CachePolicy.request,
             hitCacheOnErrorExcept: [401, 403, 404, 409, 422, 429, 500],
-            maxStale: const Duration(minutes: 5),
-            defaultMaxAge: const Duration(minutes: 5),
-            allowPostMethodCaching: false,
-            allowPutMethodCaching: false,
-            allowDeleteMethodCaching: false,
-            allowPatchMethodCaching: false,
-            cacheRequestWithQuery: true,
-            cacheRequestWithBody: false,
-            cipher: null,
+            maxStale: const Duration(seconds: 60),
+            keyBuilder: (request) {
+              final auth = request.headers['Authorization']?.toString() ?? 'anonymous';
+              return '${request.method}:${request.uri}:$auth';
+            },
           ),
         ),
       );

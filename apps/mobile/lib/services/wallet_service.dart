@@ -43,4 +43,22 @@ class WalletService {
     );
     return response.data as Map<String, dynamic>;
   }
+
+  /// Credit the wallet from a bank/mobile-money reference that has been
+  /// verified server-side (Verify.ET). This is the student top-up path.
+  Future<Map<String, dynamic>> verifyTopup({
+    required String provider,
+    required String reference,
+    required dynamic amountMinor,
+  }) async {
+    final response = await _apiClient.post(
+      ApiEndpoints.walletTopupVerify,
+      data: {
+        'provider': provider,
+        'reference': reference,
+        'amountMinor': amountMinor,
+      },
+    );
+    return response.data as Map<String, dynamic>;
+  }
 }

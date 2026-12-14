@@ -309,6 +309,7 @@ class _WalletScreenState extends State<WalletScreen> {
   void _showTopUpDialog(BuildContext context) {
     final messenger = ScaffoldMessenger.of(context);
     final controller = TextEditingController();
+    final referenceController = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -317,7 +318,7 @@ class _WalletScreenState extends State<WalletScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Funds will be transferred directly from Telebirr into your verified student wallet.',
+              'Send the amount via Telebirr to the CampusFlow shortcode, then enter the Telebirr transaction reference below. The reference is verified before your wallet is credited.',
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 14),
@@ -330,6 +331,15 @@ class _WalletScreenState extends State<WalletScreen> {
                 border: OutlineInputBorder(),
               ),
             ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: referenceController,
+              decoration: const InputDecoration(
+                labelText: 'Telebirr reference',
+                hintText: 'e.g. FT25XXXXXXXX',
+                border: OutlineInputBorder(),
+              ),
+            ),
           ],
         ),
         actions: [
@@ -338,32 +348,43 @@ class _WalletScreenState extends State<WalletScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
               final val = double.tryParse(controller.text) ?? 0;
-              if (val > 0) {
-                final addedMinor = (val * 100).round();
-                Navigator.pop(ctx);
-                try {
-                  await _walletService.topup(provider: 'TELEBIRR', amountMinor: addedMinor);
-                } catch (_) {
-                  // Fallback offline optimistic update
-                }
-                if (mounted) {
-                  setState(() {
-                    _balanceMinor += addedMinor;
-                    _recentTransactions.insert(0, {
-                      'title': 'Telebirr Top-Up',
-                      'subtitle': 'Wallet Recharge',
-                      'amount': '+ ${Formatters.formatETB(addedMinor)}',
-                      'date': 'Just now',
-                      'isDebit': false,
-                    });
+              final reference = referenceController.text.trim();
+              if (val <= 0) {
+                messenger.showSnackBar(const SnackBar(content: Text('Enter a valid amount.')));
+                return;
+              }
+              if (reference.isEmpty) {
+                messenger.showSnackBar(const SnackBar(content: Text('Enter the Telebirr reference.')));
+                return;
+              }
+              final addedMinor = (val * 100).round();
+              Navigator.pop(ctx);
+              try {
+                final result = await _walletService.verifyTopup(
+                  provider: 'telebirr',
+                  reference: reference,
+                  amountMinor: addedMinor.toString(),
+                );
+                if (!mounted) return;
+                final serverBalance = int.tryParse('${result['balanceMinor'] ?? ''}');
+                setState(() {
+                  if (serverBalance != null) _balanceMinor = serverBalance;
+                  _recentTransactions.insert(0, {
+                    'title': 'Telebirr Top-Up',
+                    'subtitle': 'Wallet Recharge',
+                    'amount': '+ ${Formatters.formatETB(addedMinor)}',
+                    'date': 'Just now',
+                    'isDebit': false,
                   });
-                  messenger.showSnackBar(
-                    SnackBar(content: Text('Successfully credited ${Formatters.formatETB(addedMinor)} via Telebirr!')),
-                  );
-                }
+                });
+                messenger.showSnackBar(
+                  SnackBar(content: Text('Credited ${Formatters.formatETB(addedMinor)} to your wallet.')),
+                );
+              } catch (e) {
+                messenger.showSnackBar(SnackBar(content: Text('Top-up failed: $e')));
               }
             },
-            child: const Text('Pay via Telebirr', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Verify & Top Up', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -418,17 +439,15 @@ class _WalletScreenState extends State<WalletScreen> {
                 }
                 Navigator.pop(ctx);
                 try {
-                  await _walletService.transfer(
+                  final result = await _walletService.transfer(
                     recipientIdentifier: rec,
                     amountMinor: transferMinor,
                     description: 'P2P Transfer to $rec',
                   );
-                } catch (_) {
-                  // Fallback offline optimistic update
-                }
-                if (mounted) {
+                  if (!mounted) return;
+                  final serverBalance = int.tryParse('${result['senderBalanceAfter'] ?? ''}');
                   setState(() {
-                    _balanceMinor -= transferMinor;
+                    if (serverBalance != null) _balanceMinor = serverBalance;
                     _recentTransactions.insert(0, {
                       'title': 'Transfer to $rec',
                       'subtitle': 'P2P Student Transfer',
@@ -440,6 +459,8 @@ class _WalletScreenState extends State<WalletScreen> {
                   messenger.showSnackBar(
                     SnackBar(content: Text('Sent ${Formatters.formatETB(transferMinor)} to $rec')),
                   );
+                } catch (e) {
+                  messenger.showSnackBar(SnackBar(content: Text('Transfer failed: $e')));
                 }
               }
             },

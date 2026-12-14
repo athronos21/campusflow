@@ -19,6 +19,10 @@ class AuthService {
       if (token != null) {
         await StorageService.saveToken(token);
       }
+      final refreshToken = data['refreshToken'];
+      if (refreshToken is String && refreshToken.isNotEmpty) {
+        await StorageService.saveRefreshToken(refreshToken);
+      }
 
       if (data['user'] != null) {
         final profile = UserProfile.fromJson(data['user']);

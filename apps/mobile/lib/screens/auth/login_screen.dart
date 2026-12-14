@@ -14,24 +14,34 @@ class _LoginScreenState extends State<LoginScreen> {
   final _identifierController = TextEditingController(text: 'student@haramaya.edu.et');
   final _passwordController = TextEditingController();
   bool _isLoading = false;
+  String? _error;
 
   Future<void> _handleLogin() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
-      await AuthService.login(_identifierController.text, _passwordController.text);
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const HomeNavigationScreen()),
-        );
+      final profile = await AuthService.login(
+        _identifierController.text,
+        _passwordController.text,
+      );
+      if (!mounted) return;
+
+      if (profile == null) {
+        setState(() => _error = 'Invalid credentials. Please try again.');
+        return;
       }
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const HomeNavigationScreen()),
+      );
     } catch (e) {
-      // In pilot demo, navigate to Home even if local API is not currently booted
+      // Do NOT navigate on failure: the previous code entered the app with no
+      // session and every subsequent API call failed silently.
       if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const HomeNavigationScreen()),
-        );
+        setState(() => _error = 'Could not sign in. Check your connection and try again.');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -86,6 +96,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 24),
+
+              if (_error != null) ...[
+                Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               ElevatedButton(
                 style: ElevatedButton.styleFrom(

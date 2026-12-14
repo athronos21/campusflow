@@ -31,32 +31,24 @@ class OrderService {
   }
 
   static Future<Map<String, dynamic>> initializePayment(String orderId, {String provider = 'telebirr'}) async {
-    try {
-      final response = await ApiClient.client.post(
-        ApiEndpoints.paymentsInitialize,
-        data: {
-          'orderId': orderId,
-          'provider': provider,
-        },
-      );
-      return response.data;
-    } catch (e) {
-      print('Init payment fallback: $e');
-      return {
-        'ussdQuickDial': provider == 'cbe_birr' ? '*847*1*251911223344*130#' : '*127*1*251911223344*130#',
-        'paymentReference': 'REF-${provider.toUpperCase()}-8821',
+    final response = await ApiClient.client.post(
+      ApiEndpoints.paymentsInitialize,
+      data: {
+        'orderId': orderId,
         'provider': provider,
-      };
-    }
+      },
+    );
+    return Map<String, dynamic>.from(response.data);
   }
 
   static Future<Map<String, dynamic>> verifyPayment(String reference) async {
-    try {
-      final response = await ApiClient.client.post('${ApiEndpoints.paymentsVerify}/$reference');
-      return response.data;
-    } catch (e) {
-      print('Verify payment fallback: $e');
-      return {'status': 'success', 'reference': reference};
-    }
+    final response = await ApiClient.client.post('${ApiEndpoints.paymentsVerify}/$reference');
+    return Map<String, dynamic>.from(response.data);
+  }
+
+  /// Pay for an order from the Campus wallet (atomic, server-side).
+  static Future<Map<String, dynamic>> payFromWallet(String orderId) async {
+    final response = await ApiClient.client.post('${ApiEndpoints.orders}/$orderId/pay-wallet');
+    return Map<String, dynamic>.from(response.data);
   }
 }

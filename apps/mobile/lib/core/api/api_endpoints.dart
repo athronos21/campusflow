@@ -1,14 +1,21 @@
 import 'package:flutter/foundation.dart';
 
 class ApiEndpoints {
-  // Uses localhost for Chrome/Web and 10.0.2.2 for Android Emulator
-  static const String baseUrl = kIsWeb
-      ? 'http://localhost:4000/api/v1'
-      : 'http://10.0.2.2:4000/api/v1';
+  // Override at build time for real devices / staging / production:
+  //   flutter run  --dart-define=API_BASE_URL=https://api.example.com/api/v1
+  //   flutter build apk --dart-define=API_BASE_URL=https://api.example.com/api/v1
+  // Defaults target the Android emulator (10.0.2.2) or the browser (localhost).
+  static const String _configuredBaseUrl =
+      String.fromEnvironment('API_BASE_URL', defaultValue: '');
+
+  static const String baseUrl = _configuredBaseUrl != ''
+      ? _configuredBaseUrl
+      : (kIsWeb ? 'http://localhost:4000/api/v1' : 'http://10.0.2.2:4000/api/v1');
 
   // Auth
   static const String login = '/auth/login';
   static const String register = '/auth/register';
+  static const String refresh = '/auth/refresh';
   static const String me = '/users/me';
 
   // Campus & Directory
@@ -49,6 +56,7 @@ class ApiEndpoints {
   static const String walletMe = '/wallet/me';
   static const String walletTransfer = '/wallet/transfer';
   static const String walletTopup = '/wallet/topup';
+  static const String walletTopupVerify = '/wallet/topup/verify';
 
   // Cafeteria Dining
   static const String cafeteriaPass = '/cafeteria/pass';

@@ -1,8 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required to reach the CampusFlow API. Without this the release build
+         has no network access at all (it was only granted in debug/profile). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="campusflow_mobile"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:networkSecurityConfig="@xml/network_security_config">
         <activity
             android:name=".MainActivity"
             android:exported="true"

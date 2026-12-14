@@ -198,46 +198,40 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               );
                               return;
                             }
-                            try {
-                              await WalletService().transfer(
-                                recipientIdentifier: order.businessId,
-                                amountMinor: order.totalMinor,
-                                description: 'Order #${order.id} payment',
-                              );
-                            } catch (_) {
-                              // Optimistic offline ledger
-                            }
+                            // Server-side atomic wallet payment. The previous
+                            // code sent a P2P transfer to the business id,
+                            // swallowed the failure, and marked the order paid.
+                            await OrderService.payFromWallet(order.id);
                             if (ctx.mounted) Navigator.pop(ctx);
                             messenger.showSnackBar(
                               SnackBar(
                                 backgroundColor: AppColors.success,
-                                content: Text('Payment of ETB $birrAmount settled instantly with Campus Pay Wallet!'),
+                                content: Text('Paid ETB $birrAmount from your Campus Wallet.'),
                               ),
                             );
-                            setState(() {
-                              order.paymentStatus = 'paid';
-                            });
                             _loadOrders();
                             return;
                           }
 
+                          // Gateway payment: show the provider instructions.
+                          // The order is marked paid by the verified webhook,
+                          // never by the client.
                           final res = await OrderService.initializePayment(order.id, provider: selectedProvider);
-                          final ref = res['paymentReference'] ?? res['providerReference'] ?? 'REF-LIVE-${DateTime.now().millisecondsSinceEpoch}';
-                          await OrderService.verifyPayment(ref);
-
+                          final instructions = (res['instructions'] ?? res['ussdDial'] ?? res['ussdQuickDial'] ?? '').toString();
                           if (ctx.mounted) Navigator.pop(ctx);
                           messenger.showSnackBar(
                             SnackBar(
-                              backgroundColor: AppColors.success,
-                              content: Text('Payment of ETB $birrAmount verified via ${selectedProvider.toUpperCase()}!'),
+                              duration: const Duration(seconds: 8),
+                              content: Text(
+                                instructions.isEmpty
+                                    ? 'Payment request created. It will confirm automatically once the provider notifies CampusFlow.'
+                                    : '$instructions\nPayment confirms automatically once your provider notifies CampusFlow.',
+                              ),
                             ),
                           );
-                          setState(() {
-                            order.paymentStatus = 'paid';
-                          });
                           _loadOrders();
                         } catch (e) {
-                          messenger.showSnackBar(SnackBar(content: Text('Payment error: $e')));
+                          messenger.showSnackBar(SnackBar(content: Text('Payment failed: $e')));
                         }
                       },
                       icon: const Icon(Icons.lock_rounded, color: Colors.white, size: 18),
