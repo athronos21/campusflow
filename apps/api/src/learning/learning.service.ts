@@ -127,4 +127,18 @@ export class LearningService {
       orderBy: { createdAt: 'desc' },
     });
   }
+
+  async getPendingResources(campusId?: string) {
+    return this.prisma.learningResource.findMany({
+      where: {
+        isApproved: false,
+        ...(campusId ? { campusId } : {}),
+      },
+      include: {
+        uploader: { select: { displayName: true, email: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
 }

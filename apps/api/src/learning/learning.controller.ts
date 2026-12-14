@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, Param, ParseUUIDPipe, Query, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { z } from 'zod';
 import { LearningService } from './learning.service';
@@ -36,6 +36,16 @@ export class LearningController {
     return this.learningService.getMyResources(req.user.id);
   }
 
+  // Must be declared before `resources/:id` so it is not parsed as an id.
+  @Get('resources/pending')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('campus_admin', 'campus_moderator')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List uploaded materials awaiting approval (admin / moderator)' })
+  getPendingResources(@Query('campusId') campusId?: string) {
+    return this.learningService.getPendingResources(campusId);
+  }
+
   @Get('resources/:id')
   @ApiOperation({ summary: 'Get details of an academic material' })
   getResourceById(@Param('id') id: string) {
@@ -64,7 +74,7 @@ export class LearningController {
   @ApiOperation({ summary: 'Approve or reject an uploaded resource (admin / moderator)' })
   setApproval(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body(new ZodValidationPipe(ApprovalBodySchema)) body: { approved: boolean },
   ) {
     return this.learningService.setApproval(id, body.approved, user.id);

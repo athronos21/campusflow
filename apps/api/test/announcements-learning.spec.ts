@@ -81,6 +81,7 @@ describe('LearningService moderation', () => {
       learningResource: {
         create: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'res-1', ...data })),
         findUnique: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         update: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'res-1', ...data })),
       },
     };
@@ -139,6 +140,16 @@ describe('LearningService moderation', () => {
   it('404s when approving a missing resource', async () => {
     prisma.learningResource.findUnique.mockResolvedValue(null);
     await expect(service.setApproval('missing', true)).rejects.toThrow(NotFoundException);
+  });
+
+  it('lists only unapproved resources for review', async () => {
+    await service.getPendingResources('campus-1');
+
+    expect(prisma.learningResource.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { isApproved: false, campusId: 'campus-1' },
+      }),
+    );
   });
 });
 

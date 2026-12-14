@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ShieldCheck, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { ShieldCheck, AlertTriangle, ShieldAlert, Megaphone, BookOpenCheck } from 'lucide-react';
 import { AppShell } from '@/components/layout/app-shell';
 import { PortalShell } from '@/components/layout/portal-shell';
 import { AccessGateCard, LoadingState } from '@/components/ui/state-views';
@@ -54,6 +54,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           href: '/admin/complaints',
           label: 'Complaints & Reports',
           icon: <AlertTriangle className="w-4 h-4" />,
+        },
+        {
+          href: '/admin/announcements',
+          label: 'Announcements',
+          icon: <Megaphone className="w-4 h-4" />,
+        },
+        {
+          href: '/admin/resources',
+          label: 'Study Material Approvals',
+          icon: <BookOpenCheck className="w-4 h-4" />,
         },
       ]}
       footerTitle="System Governance"
