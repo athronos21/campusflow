@@ -22,8 +22,26 @@ interface RateLimitEntry {
 @Injectable()
 export class RateLimitGuard implements CanActivate {
   private readonly store = new Map<string, RateLimitEntry>();
+  private lastSweep = 0;
 
   constructor(private readonly reflector: Reflector) {}
+
+  /**
+   * Drop expired buckets. Without this the map grows forever (one entry per
+   * unique IP) since entries are otherwise only removed when the same key is
+   * seen again.
+   */
+  private sweep(now: number) {
+    if (now - this.lastSweep < 30_000 && this.store.size < 5_000) {
+      return;
+    }
+    this.lastSweep = now;
+    for (const [entryKey, entry] of this.store) {
+      if (now > entry.resetTime) {
+        this.store.delete(entryKey);
+      }
+    }
+  }
 
   canActivate(context: ExecutionContext): boolean {
     const options = this.reflector.get<RateLimitOptions>(
@@ -36,9 +54,11 @@ export class RateLimitGuard implements CanActivate {
       return true;
     }
 
+    const now = Date.now();
+    this.sweep(now);
+
     const request = context.switchToHttp().getRequest();
     const key = this.generateKey(request, options.keyGenerator || 'ip');
-    const now = Date.now();
 
     const entry = this.store.get(key);
 

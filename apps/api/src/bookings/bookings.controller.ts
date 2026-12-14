@@ -1,10 +1,11 @@
 import { Controller, Get, Post, Patch, Param, Body, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { BookingsService } from './bookings.service';
-import { CreateBookingDto, UpdateBookingStatusDto } from '@campusflow/contracts';
+import { CreateBookingDto, CreateBookingSchema, UpdateBookingStatusDto, UpdateBookingStatusSchema } from '@campusflow/contracts';
 import { BookingStatus } from '@prisma/client';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser, AuthenticatedUser } from '../common/decorators/current-user.decorator';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 
 @ApiTags('Bookings & Appointments')
 @ApiBearerAuth()
@@ -17,7 +18,7 @@ export class BookingsController {
   @ApiOperation({ summary: 'Request a campus service appointment' })
   async createBooking(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: CreateBookingDto,
+    @Body(new ZodValidationPipe(CreateBookingSchema)) dto: CreateBookingDto,
   ) {
     return this.bookingsService.createBooking(user.id, dto);
   }
@@ -41,7 +42,7 @@ export class BookingsController {
   @ApiOperation({ summary: 'Update appointment status (merchant / provider)' })
   async updateStatus(
     @Param('id') id: string,
-    @Body() dto: UpdateBookingStatusDto,
+    @Body(new ZodValidationPipe(UpdateBookingStatusSchema)) dto: UpdateBookingStatusDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.bookingsService.updateBookingStatus(id, dto.status as BookingStatus, user.id, user.roles);

@@ -1,10 +1,18 @@
-import { Injectable, ConflictException, UnauthorizedException } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto, LoginDto } from '@campusflow/contracts';
 import { CampusRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { signAccessToken, verifyAccessToken } from '../common/auth-token';
-import { randomBytes } from 'crypto';
+import { randomBytes, createHash } from 'crypto';
+
+/**
+ * Refresh tokens are bearer credentials. Store only a hash so a database leak
+ * cannot be replayed, exactly like a password.
+ */
+function hashRefreshToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
 
 @Injectable()
 export class AuthService {
@@ -21,32 +29,51 @@ export class AuthService {
       if (existing) throw new ConflictException('Phone number already registered');
     }
 
+    const campus = await this.prisma.campus.findUnique({ where: { id: dto.campusId } });
+    if (!campus || !campus.isActive) {
+      throw new BadRequestException('Campus not found or inactive');
+    }
+
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(dto.password, salt);
 
-    const user = await this.prisma.$transaction(async (tx) => {
-      const existingUsersCount = await tx.user.count();
-      const assignedRole =
-        existingUsersCount === 0 ? CampusRole.campus_admin : CampusRole.student;
+    let user;
+    try {
+      user = await this.prisma.$transaction(async (tx) => {
+        // Serialize the "first user becomes admin" decision. Without the lock
+        // two concurrent registrations both saw count() === 0 and both were
+        // made campus_admin.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('campusflow:first_user'))`;
 
-      return tx.user.create({
-        data: {
-          email: dto.email,
-          phone: dto.phone,
-          displayName: dto.displayName,
-          passwordHash,
-          memberships: {
-            create: {
-              campusId: dto.campusId,
-              role: assignedRole,
+        const existingUsersCount = await tx.user.count();
+        const assignedRole =
+          existingUsersCount === 0 ? CampusRole.campus_admin : CampusRole.student;
+
+        return tx.user.create({
+          data: {
+            email: dto.email,
+            phone: dto.phone,
+            displayName: dto.displayName,
+            passwordHash,
+            memberships: {
+              create: {
+                campusId: dto.campusId,
+                role: assignedRole,
+              },
             },
           },
-        },
-        include: {
-          memberships: true,
-        },
+          include: {
+            memberships: true,
+          },
+        });
       });
-    });
+    } catch (err: any) {
+      // Unique violations can still slip past the pre-check above under a race.
+      if (err?.code === 'P2002') {
+        throw new ConflictException('Email or phone number already registered');
+      }
+      throw err;
+    }
 
     const roles = user.memberships.map((m) => m.role);
     const accessToken = signAccessToken({
@@ -61,7 +88,7 @@ export class AuthService {
 
     await this.prisma.refreshToken.create({
       data: {
-        token: refreshToken,
+        token: hashRefreshToken(refreshToken),
         userId: user.id,
         expiresAt: refreshTokenExpiry,
       },
@@ -116,7 +143,7 @@ export class AuthService {
 
     await this.prisma.refreshToken.create({
       data: {
-        token: refreshToken,
+        token: hashRefreshToken(refreshToken),
         userId: user.id,
         expiresAt: refreshTokenExpiry,
       },
@@ -140,9 +167,9 @@ export class AuthService {
   }
 
   async refreshTokens(refreshToken: string) {
-    // Find the refresh token in the database
+    // Find the refresh token in the database (stored hashed)
     const storedToken = await this.prisma.refreshToken.findUnique({
-      where: { token: refreshToken },
+      where: { token: hashRefreshToken(refreshToken) },
       include: { user: { include: { memberships: true } } },
     });
 
@@ -173,11 +200,16 @@ export class AuthService {
       throw new UnauthorizedException('No active campus memberships found');
     }
 
-    // Token rotation: revoke the old token and issue a new one
-    await this.prisma.refreshToken.update({
-      where: { id: storedToken.id },
+    // Token rotation: revoke the old token atomically. If two requests race,
+// only one conditional update succeeds; the loser must not receive a new
+// token pair built on a token that was just revoked.
+    const revoked = await this.prisma.refreshToken.updateMany({
+      where: { id: storedToken.id, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    if (revoked.count === 0) {
+      throw new UnauthorizedException('Refresh token has already been used');
+    }
 
     const roles = activeMemberships.map((m) => m.role);
     const newAccessToken = signAccessToken({
@@ -191,7 +223,7 @@ export class AuthService {
 
     await this.prisma.refreshToken.create({
       data: {
-        token: newRefreshToken,
+        token: hashRefreshToken(newRefreshToken),
         userId: user.id,
         expiresAt: newRefreshTokenExpiry,
       },
@@ -215,9 +247,9 @@ export class AuthService {
   }
 
   async logout(refreshToken: string) {
-    // Revoke the refresh token
+    // Revoke the refresh token (stored hashed)
     await this.prisma.refreshToken.updateMany({
-      where: { token: refreshToken },
+      where: { token: hashRefreshToken(refreshToken) },
       data: { revokedAt: new Date() },
     });
 

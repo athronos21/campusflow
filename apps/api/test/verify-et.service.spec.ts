@@ -63,8 +63,27 @@ describe('VerifyEtService', () => {
       expect(PROVIDER_TO_BANK_MAP['cbe_birr']).toBe('cbe');
     });
 
-    it('should map chapa to cbe', () => {
-      expect(PROVIDER_TO_BANK_MAP['chapa']).toBe('cbe');
+    it('should NOT map chapa (it is an aggregator, not CBE)', () => {
+      expect(PROVIDER_TO_BANK_MAP['chapa']).toBeUndefined();
+    });
+
+    it('should map all 9 Verify.ET providers plus cbe_birr', () => {
+      const expectedMappings: Record<string, string> = {
+        telebirr: 'telebirr',
+        cbe: 'cbe',
+        boa: 'boa',
+        awash: 'awash',
+        dashen: 'dashen',
+        siinqee: 'siinqee',
+        kaafi_ebirr: 'kaafi_ebirr',
+        coopay_ebirr: 'coopay_ebirr',
+        mpesa: 'mpesa',
+        cbe_birr: 'cbe',
+      };
+
+      for (const [provider, bank] of Object.entries(expectedMappings)) {
+        expect(PROVIDER_TO_BANK_MAP[provider]).toBe(bank);
+      }
     });
   });
 
@@ -190,6 +209,51 @@ describe('VerifyEtService', () => {
         'https://verify.et/api/verify?waitMs=3000',
         expect.anything(),
       );
+    });
+
+    it('should resolve all 9 Verify.ET providers plus cbe_birr cleanly', async () => {
+      const expectedMappings: Record<string, string> = {
+        telebirr: 'telebirr',
+        cbe: 'cbe',
+        boa: 'boa',
+        awash: 'awash',
+        dashen: 'dashen',
+        siinqee: 'siinqee',
+        kaafi_ebirr: 'kaafi_ebirr',
+        coopay_ebirr: 'coopay_ebirr',
+        mpesa: 'mpesa',
+        cbe_birr: 'cbe',
+      };
+
+      for (const [provider, expectedBank] of Object.entries(expectedMappings)) {
+        mockFetch.mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: jest.fn().mockResolvedValue({
+            status: 'verified',
+            transaction_id: `vrf_${provider}_123`,
+            data: {
+              amount: 100.0,
+              sender: 'Test User',
+              provider: expectedBank,
+            },
+          }),
+        } as unknown as Response);
+
+        const result = await service.verifyPayment(
+          provider,
+          `REF-${provider}`,
+          BigInt(10000),
+        );
+
+        expect(result.status).toBe('verified');
+        expect(mockFetch).toHaveBeenLastCalledWith(
+          'https://verify.et/api/verify?waitMs=5000',
+          expect.objectContaining({
+            body: JSON.stringify({ bank: expectedBank, reference: `REF-${provider}` }),
+          }),
+        );
+      }
     });
   });
 

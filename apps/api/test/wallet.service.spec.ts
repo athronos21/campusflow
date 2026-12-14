@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { WalletService } from '../src/wallet/wallet.service';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { VerifyEtService } from '../src/payments/verify-et.service';
 import {
   NotFoundException,
   BadRequestException,
@@ -53,6 +54,17 @@ describe('WalletService', () => {
       },
       walletTransaction: {
         create: jest.fn(),
+        findUnique: jest.fn(),
+      },
+      ledgerEntry: {
+        create: jest.fn(),
+      },
+      order: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      payment: {
+        create: jest.fn(),
       },
       campusMembership: {
         findFirst: jest.fn(),
@@ -63,10 +75,16 @@ describe('WalletService', () => {
       $transaction: jest.fn(async (fn: any) => fn(mockPrisma)),
     };
 
+    const mockVerifyEt = {
+      verifyPayment: jest.fn(),
+      crossCheckAmount: jest.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         WalletService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: VerifyEtService, useValue: mockVerifyEt },
       ],
     }).compile();
 
@@ -279,6 +297,211 @@ describe('WalletService', () => {
         service.topup('user-1', { ...dto, amountMinor: '5000' } as any, [
           'campus_admin',
         ]),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('verifyAndTopup', () => {
+    const originalMode = process.env.PAYMENT_GATEWAY_MODE;
+
+    beforeEach(() => {
+      process.env.PAYMENT_GATEWAY_MODE = 'simulation';
+    });
+
+    afterAll(() => {
+      if (originalMode === undefined) {
+        delete process.env.PAYMENT_GATEWAY_MODE;
+      } else {
+        process.env.PAYMENT_GATEWAY_MODE = originalMode;
+      }
+    });
+
+    it('should credit student wallet in simulation mode', async () => {
+      (prisma.walletTransaction.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.wallet.findUnique as jest.Mock).mockResolvedValue(senderWallet);
+      (prisma.wallet.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      (prisma.walletTransaction.create as jest.Mock).mockResolvedValue({
+        id: 'tx-topup-1',
+        referenceNumber: 'TOPUP-SIM-1234',
+        completedAt: new Date(),
+      });
+      (prisma.ledgerEntry.create as jest.Mock).mockResolvedValue({ id: 'le-1' });
+
+      const result = await service.verifyAndTopup('user-1', {
+        provider: 'dashen',
+        reference: 'FT26345ABC',
+        amountMinor: '25000',
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.balanceMinor).toBe('125000');
+      expect(result.referenceNumber).toBe('TOPUP-SIM-1234');
+      expect(prisma.walletTransaction.findUnique).toHaveBeenCalledWith({
+        where: { idempotencyKey: 'topup:dashen:FT26345ABC' },
+      });
+      expect(prisma.walletTransaction.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            category: 'topup_bank',
+            state: 'succeeded',
+            idempotencyKey: 'topup:dashen:FT26345ABC',
+            amountMinor: BigInt(25000),
+          }),
+        }),
+      );
+      expect(prisma.ledgerEntry.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            walletId: senderWallet.id,
+            entryType: 'credit',
+            amountMinor: BigInt(25000),
+            balanceAfter: BigInt(125000),
+          }),
+        }),
+      );
+    });
+
+    it('should reject duplicate payment reference', async () => {
+      (prisma.walletTransaction.findUnique as jest.Mock).mockResolvedValue({
+        id: 'existing-tx',
+        idempotencyKey: 'topup:cbe:FT999999',
+      });
+
+      await expect(
+        service.verifyAndTopup('user-1', {
+          provider: 'cbe',
+          reference: 'FT999999',
+          amountMinor: '10000',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('payOrderFromWallet', () => {
+    const order = {
+      id: 'order-1',
+      campusId: 'campus-1',
+      customerId: 'user-1',
+      businessId: 'biz-1',
+      paymentStatus: 'unpaid',
+      currency: 'ETB',
+      subtotalMinor: BigInt(10000),
+      feeMinor: BigInt(100),
+      merchantFeeMinor: BigInt(100),
+      totalMinor: BigInt(10100),
+      business: {
+        id: 'biz-1',
+        ownerId: 'merchant-owner-1',
+      },
+    };
+
+    const merchantWallet = {
+      id: 'wallet-merchant',
+      campusId: 'campus-1',
+      businessId: 'biz-1',
+      userId: 'merchant-owner-1',
+      walletType: 'merchant',
+      currency: 'ETB',
+      balanceMinor: BigInt(5000),
+      status: 'active',
+      version: 1,
+    };
+
+    const systemFeeWallet = {
+      id: 'wallet-fee',
+      campusId: 'campus-1',
+      walletType: 'system_fee',
+      currency: 'ETB',
+      balanceMinor: BigInt(200),
+      status: 'active',
+      version: 1,
+    };
+
+    it('should atomically debit student, credit merchant and system_fee, and mark order paid', async () => {
+      (prisma.order.findUnique as jest.Mock).mockResolvedValue(order);
+      (prisma.wallet.findUnique as jest.Mock).mockResolvedValue(senderWallet);
+      (prisma.wallet.findFirst as jest.Mock)
+        .mockResolvedValueOnce(merchantWallet)
+        .mockResolvedValueOnce(systemFeeWallet);
+      (prisma.wallet.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      (prisma.wallet.update as jest.Mock).mockResolvedValue({});
+      (prisma.walletTransaction.create as jest.Mock).mockResolvedValue({
+        id: 'tx-pay-1',
+        referenceNumber: 'PAY-1234',
+      });
+      (prisma.ledgerEntry.create as jest.Mock).mockResolvedValue({ id: 'le-x' });
+      (prisma.order.update as jest.Mock).mockResolvedValue({ ...order, paymentStatus: 'paid' });
+      (prisma.payment.create as jest.Mock).mockResolvedValue({ id: 'pay-1' });
+
+      const result = await service.payOrderFromWallet('user-1', 'order-1');
+
+      expect(result.success).toBe(true);
+      expect(result.orderId).toBe('order-1');
+      expect(result.totalDebitedMinor).toBe('10100');
+      expect(result.buyerFeeMinor).toBe('100');
+      expect(result.merchantFeeMinor).toBe('100');
+      expect(result.newBalanceMinor).toBe('89900');
+
+      // Student debited 10100 (100000 - 10100 = 89900)
+      expect(prisma.wallet.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: senderWallet.id,
+            balanceMinor: { gte: BigInt(10100) },
+          }),
+          data: expect.objectContaining({
+            balanceMinor: BigInt(89900),
+          }),
+        }),
+      );
+
+      // Merchant credited subtotal - merchantFee (5000 + 9900 = 14900)
+      expect(prisma.wallet.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: merchantWallet.id }),
+          data: expect.objectContaining({
+            balanceMinor: BigInt(14900),
+          }),
+        }),
+      );
+
+      // System fee credited buyerFee + merchantFee (200 + 200 = 400)
+      expect(prisma.wallet.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: systemFeeWallet.id }),
+          data: expect.objectContaining({
+            balanceMinor: BigInt(400),
+          }),
+        }),
+      );
+
+      // 3 ledger entries created
+      expect(prisma.ledgerEntry.create).toHaveBeenCalledTimes(3);
+      expect(prisma.order.update).toHaveBeenCalledWith({
+        where: { id: 'order-1' },
+        data: { paymentStatus: 'paid' },
+      });
+      expect(prisma.payment.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            orderId: 'order-1',
+            provider: 'wallet',
+            status: 'paid',
+            amountMinor: BigInt(10100),
+          }),
+        }),
+      );
+    });
+
+    it('should reject insufficient wallet balance', async () => {
+      (prisma.order.findUnique as jest.Mock).mockResolvedValue(order);
+      (prisma.wallet.findUnique as jest.Mock).mockResolvedValue({
+        ...senderWallet,
+        balanceMinor: BigInt(5000),
+      });
+
+      await expect(
+        service.payOrderFromWallet('user-1', 'order-1'),
       ).rejects.toThrow(BadRequestException);
     });
   });

@@ -101,6 +101,11 @@ export class TransportService {
 
   async createReservation(userId: string, dto: CreateTicketReservationDto) {
     return this.prisma.$transaction(async (tx) => {
+      // Serialize bookings for this trip. Without the row lock two concurrent
+      // requests can both observe a free seat and both insert a reservation
+      // for it (the old unique index could not prevent this across statuses).
+      await tx.$queryRaw`SELECT id FROM trips WHERE id = ${dto.tripId} FOR UPDATE`;
+
       const trip = await tx.trip.findUnique({
         where: { id: dto.tripId },
         include: { route: true, operator: true },
@@ -159,13 +164,17 @@ export class TransportService {
         },
       });
 
-      // Decrement available seats
-      await tx.trip.update({
-        where: { id: trip.id },
+      // Decrement available seats with a floor guard: the conditional UPDATE is
+// what prevents overselling if capacity changed since the read above.
+      const decremented = await tx.trip.updateMany({
+        where: { id: trip.id, availableSeats: { gt: 0 } },
         data: {
           availableSeats: { decrement: 1 },
         },
       });
+      if (decremented.count === 0) {
+        throw new BadRequestException('No seats remaining on this trip');
+      }
 
       return {
         ...reservation,
@@ -217,13 +226,34 @@ export class TransportService {
         throw new BadRequestException('Reservation is already cancelled');
       }
 
+      await tx.$queryRaw`SELECT id FROM trips WHERE id = ${reservation.tripId} FOR UPDATE`;
+      const trip = await tx.trip.findUnique({
+        where: { id: reservation.tripId },
+        include: { route: true },
+      });
+      if (!trip) {
+        throw new NotFoundException('Trip not found');
+      }
+      if (trip.status === 'completed' || trip.status === 'cancelled' || trip.departureTime <= new Date()) {
+        throw new BadRequestException('Cannot cancel a reservation after the trip has departed');
+      }
+
+      if (reservation.paymentStatus === 'paid') {
+        await this.refundReservationInTx(tx, reservation, trip);
+        await tx.ticketReservation.update({
+          where: { id: reservationId },
+          data: { paymentStatus: 'refunded' },
+        });
+      }
+
       const updated = await tx.ticketReservation.update({
         where: { id: reservationId },
         data: { status: 'cancelled' },
       });
 
-      await tx.trip.update({
-        where: { id: reservation.tripId },
+      // Release the seat, but never let availableSeats exceed totalSeats.
+      await tx.trip.updateMany({
+        where: { id: trip.id, availableSeats: { lt: trip.totalSeats } },
         data: {
           availableSeats: { increment: 1 },
         },
@@ -389,5 +419,119 @@ export class TransportService {
         vehicleType: trip.driver.vehicleType,
       },
     };
+  }
+
+  /**
+   * Refund a paid ticket to the passenger's wallet from the campus treasury.
+   *
+   * Gateway money is held by the provider, so the platform pays the passenger
+   * back from treasury and records a balanced double-entry refund. Runs inside
+   * the cancellation transaction: if the treasury cannot cover it, the whole
+   * cancellation rolls back rather than silently keeping the passenger's money.
+   */
+  private async refundReservationInTx(tx: any, reservation: any, trip: any) {
+    const amount: bigint = reservation.amountMinor;
+    if (!amount || amount <= 0n) return;
+
+    const membership = await tx.campusMembership.findFirst({
+      where: { userId: reservation.passengerId },
+    });
+    const campusId =
+      membership?.campusId ??
+      trip.route?.campusId ??
+      (await tx.campus.findFirst({ where: { isActive: true } }))?.id;
+    if (!campusId) {
+      throw new NotFoundException('No campus found to process the ticket refund');
+    }
+
+    let studentWallet = await tx.wallet.findUnique({
+      where: { userId: reservation.passengerId },
+    });
+    if (!studentWallet) {
+      studentWallet = await tx.wallet.create({
+        data: {
+          userId: reservation.passengerId,
+          campusId,
+          walletType: 'student',
+          currency: reservation.currency,
+          balanceMinor: BigInt(0),
+          status: 'active',
+        },
+      });
+    }
+    if (studentWallet.status !== 'active') {
+      throw new BadRequestException('Passenger wallet is not active; refund the ticket manually');
+    }
+
+    const treasury = await tx.wallet.findFirst({
+      where: { campusId, walletType: 'campus_treasury' },
+    });
+    if (!treasury || treasury.balanceMinor < amount) {
+      throw new BadRequestException(
+        'Campus treasury has insufficient funds to refund this ticket. Refund the passenger manually.',
+      );
+    }
+
+    const newStudentBalance = studentWallet.balanceMinor + amount;
+    const newTreasuryBalance = treasury.balanceMinor - amount;
+
+    const studentUpdate = await tx.wallet.updateMany({
+      where: { id: studentWallet.id, version: studentWallet.version },
+      data: { balanceMinor: newStudentBalance, version: { increment: 1 } },
+    });
+    if (studentUpdate.count === 0) {
+      throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+    }
+    const treasuryUpdate = await tx.wallet.updateMany({
+      where: {
+        id: treasury.id,
+        version: treasury.version,
+        balanceMinor: { gte: amount },
+      },
+      data: { balanceMinor: newTreasuryBalance, version: { increment: 1 } },
+    });
+    if (treasuryUpdate.count === 0) {
+      throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+    }
+
+    await tx.walletTransaction.create({
+      data: {
+        campusId,
+        referenceNumber: `REFUND-TICKET-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+        category: 'refund',
+        state: 'succeeded',
+        amountMinor: amount,
+        feeMinor: BigInt(0),
+        currency: reservation.currency,
+        description: `Refund for cancelled ticket ${reservation.id}`,
+        completedAt: new Date(),
+        entries: {
+          create: [
+            {
+              walletId: studentWallet.id,
+              entryType: 'credit',
+              amountMinor: amount,
+              currency: reservation.currency,
+              balanceAfter: newStudentBalance,
+            },
+            {
+              walletId: treasury.id,
+              entryType: 'debit',
+              amountMinor: amount,
+              currency: reservation.currency,
+              balanceAfter: newTreasuryBalance,
+            },
+          ],
+        },
+      },
+    });
+
+    const payment = await tx.payment.findFirst({
+      where: { reservationId: reservation.id, status: 'paid' },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (payment) {
+      await tx.payment.update({ where: { id: payment.id }, data: { status: 'refunded' } });
+    }
   }
 }

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCampusEventDto } from './dto/events.dto';
+import { parseMinorUnits } from '../common/utils/money';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -62,7 +63,7 @@ export class EventsService {
         startsAt: new Date(dto.startsAt),
         endsAt: dto.endsAt ? new Date(dto.endsAt) : null,
         category: dto.category || 'Campus Life',
-        entryFeeMinor: BigInt(dto.entryFeeMinor || 0),
+        entryFeeMinor: parseMinorUnits(dto.entryFeeMinor ?? 0, 'entryFeeMinor'),
         currency: 'ETB',
         maxAttendees: dto.maxAttendees,
         bannerUrl: dto.bannerUrl,

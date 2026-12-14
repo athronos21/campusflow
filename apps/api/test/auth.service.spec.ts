@@ -29,12 +29,16 @@ describe('AuthService', () => {
         count: jest.fn(),
         create: jest.fn(),
       },
+      campus: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'campus-1', isActive: true }),
+      },
       refreshToken: {
         create: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
         updateMany: jest.fn(),
       },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       $transaction: jest.fn(async (fn: any) => fn(mockPrisma)),
     };
 
@@ -73,11 +77,14 @@ describe('AuthService', () => {
       expect(prisma.refreshToken.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
-            token: result.refreshToken,
+            // Stored hashed, never as the raw bearer token.
+            token: expect.stringMatching(/^[a-f0-9]{64}$/),
             userId: mockUser.id,
           }),
         }),
       );
+      const storedToken = (prisma.refreshToken.create as jest.Mock).mock.calls[0][0].data.token;
+      expect(storedToken).not.toBe(result.refreshToken);
     });
 
     it('should throw ConflictException if email already exists', async () => {
@@ -166,7 +173,7 @@ describe('AuthService', () => {
       };
 
       (prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue(storedToken);
-      (prisma.refreshToken.update as jest.Mock).mockResolvedValue({});
+      (prisma.refreshToken.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
       (prisma.refreshToken.create as jest.Mock).mockResolvedValue({});
 
       const result = await service.refreshTokens('old-refresh-token');
@@ -174,8 +181,8 @@ describe('AuthService', () => {
       expect(result.accessToken).toBeDefined();
       expect(result.refreshToken).toBeDefined();
       expect(result.refreshToken).not.toBe('old-refresh-token');
-      expect(prisma.refreshToken.update).toHaveBeenCalledWith({
-        where: { id: 'rt-1' },
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { id: 'rt-1', revokedAt: null },
         data: { revokedAt: expect.any(Date) },
       });
     });
@@ -222,7 +229,7 @@ describe('AuthService', () => {
 
       expect(result.success).toBe(true);
       expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
-        where: { token: 'some-refresh-token' },
+        where: { token: expect.stringMatching(/^[a-f0-9]{64}$/) },
         data: { revokedAt: expect.any(Date) },
       });
     });

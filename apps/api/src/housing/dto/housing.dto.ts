@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsUUID, IsBoolean, IsIn } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsBoolean, IsIn, IsDefined } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateHousingListingDto {
@@ -25,6 +25,7 @@ export class CreateHousingListingDto {
   propertyType?: 'room' | 'apartment' | 'shared_house';
 
   @ApiProperty({ example: '250000', description: 'Rent in minor units (ETB cents)' })
+  @IsDefined()
   rentMinor: string | number;
 
   @ApiPropertyOptional({ default: true })

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -18,10 +18,10 @@ export class NotificationsService {
       where: { id },
     });
     if (!notification) {
-      throw new Error('Notification not found');
+      throw new NotFoundException('Notification not found');
     }
     if (notification.userId !== requestingUserId) {
-      throw new Error('Not authorized to mark this notification as read');
+      throw new ForbiddenException('Not authorized to mark this notification as read');
     }
     return this.prisma.notification.update({
       where: { id },

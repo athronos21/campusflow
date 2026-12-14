@@ -8,7 +8,20 @@ export interface AccessTokenClaims {
   exp: number;
 }
 
-const TOKEN_TTL_SECONDS = parseInt(process.env.JWT_EXPIRATION || '900', 10); // Default 15 minutes
+function parseTokenTtlSeconds(raw?: string): number {
+  if (!raw) return 900; // Default 15 minutes
+  const trimmed = raw.trim().toLowerCase();
+  const match = trimmed.match(/^(\d+)\s*([smhd]?)$/);
+  if (!match) return 900;
+  const value = parseInt(match[1], 10);
+  const unit = match[2];
+  if (unit === 'm') return value * 60;
+  if (unit === 'h') return value * 3600;
+  if (unit === 'd') return value * 86400;
+  return value; // 's' or plain seconds
+}
+
+const TOKEN_TTL_SECONDS = parseTokenTtlSeconds(process.env.JWT_EXPIRATION);
 
 function getJwtSecret(): string {
   return (

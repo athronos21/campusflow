@@ -11,7 +11,18 @@ for (const p of [path.resolve(process.cwd(), '.env'), path.resolve(process.cwd()
         if (trimmed && !trimmed.startsWith('#') && trimmed.includes('=')) {
           const idx = trimmed.indexOf('=');
           const k = trimmed.slice(0, idx).trim();
-          const v = trimmed.slice(idx + 1).trim().replace(/^["']|["']$/g, '');
+          let v = trimmed.slice(idx + 1).trim();
+          const isQuoted =
+            (v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"));
+          if (isQuoted) {
+            v = v.slice(1, -1);
+          } else {
+            // Strip an inline comment from unquoted values, e.g.
+            // PAYMENT_GATEWAY_MODE=sandbox # options: simulation | sandbox | live
+            // must parse as "sandbox", not the whole line.
+            const commentIdx = v.search(/\s#/);
+            if (commentIdx >= 0) v = v.slice(0, commentIdx).trim();
+          }
           if (!process.env[k]) process.env[k] = v;
         }
       }
@@ -70,6 +81,34 @@ async function bootstrap() {
     );
   }
 
+  // SECURITY: payment gateway mode must be explicit and fail closed.
+  // "simulation" skips BOTH webhook signature verification and Verify.ET
+  // confirmation, so it must never run in production.
+  const PAYMENT_GATEWAY_MODES = ['simulation', 'sandbox', 'live'];
+  const gatewayMode = (process.env.PAYMENT_GATEWAY_MODE || 'simulation').trim().toLowerCase();
+  if (!PAYMENT_GATEWAY_MODES.includes(gatewayMode)) {
+    throw new Error(
+      `PAYMENT_GATEWAY_MODE must be one of ${PAYMENT_GATEWAY_MODES.join(', ')} (got "${gatewayMode}").`,
+    );
+  }
+  process.env.PAYMENT_GATEWAY_MODE = gatewayMode;
+  if (nodeEnv === 'production') {
+    if (gatewayMode === 'simulation') {
+      throw new Error(
+        'PAYMENT_GATEWAY_MODE=simulation is not allowed in production: it disables payment ' +
+          'verification and would let anyone mark orders as paid. Use "live" (or "sandbox" for staging).',
+      );
+    }
+    for (const secretName of ['TELEBIRR_APP_KEY', 'CBE_BIRR_API_KEY']) {
+      const value = process.env[secretName];
+      if (!value || !value.trim()) {
+        throw new Error(
+          `${secretName} must be set in production. Refusing to fall back to the public development key.`,
+        );
+      }
+    }
+  }
+
   const app = await NestFactory.create(AppModule, {
     logger: new AppLogger(),
   });
@@ -80,6 +119,11 @@ async function bootstrap() {
 
   // Enable graceful shutdown hooks for socket and connection release
   app.enableShutdownHooks();
+
+  // Behind the reverse proxy/load balancer (docker-compose), request.ip would
+  // otherwise be the proxy address, collapsing every per-IP rate limit into a
+  // single shared bucket.
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   // Serve static uploads
   app.use('/uploads', express.static(join(process.cwd(), 'uploads')));

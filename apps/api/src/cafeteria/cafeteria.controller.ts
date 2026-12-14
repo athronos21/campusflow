@@ -3,7 +3,8 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { CafeteriaService } from './cafeteria.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { CurrentUser, AuthenticatedUser } from '../common/decorators/current-user.decorator';
-import { VerifyMealPassDto, RecordMealScanDto } from '@campusflow/contracts';
+import { VerifyMealPassDto, VerifyMealPassSchema, RecordMealScanDto, RecordMealScanSchema } from '@campusflow/contracts';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 
 @ApiTags('Cafeteria Dining')
 @Controller('cafeteria')
@@ -20,7 +21,7 @@ export class CafeteriaController {
 
   @Post('verify')
   @ApiOperation({ summary: 'Verify meal pass QR code at dining hall intake terminal' })
-  async verifyPass(@Body() dto: VerifyMealPassDto) {
+  async verifyPass(@Body(new ZodValidationPipe(VerifyMealPassSchema)) dto: VerifyMealPassDto) {
     return this.cafeteriaService.verifyPass(dto);
   }
 
@@ -30,7 +31,7 @@ export class CafeteriaController {
   @ApiOperation({ summary: 'Staff records official meal redemption scan' })
   async recordScan(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: RecordMealScanDto,
+    @Body(new ZodValidationPipe(RecordMealScanSchema)) dto: RecordMealScanDto,
   ) {
     return this.cafeteriaService.recordScan(user.id, dto);
   }

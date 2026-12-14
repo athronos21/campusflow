@@ -27,8 +27,18 @@ export interface VerifyEtErrorResponse {
  */
 export const PROVIDER_TO_BANK_MAP: Record<string, string> = {
   telebirr: 'telebirr',
+  cbe: 'cbe',
+  boa: 'boa',
+  awash: 'awash',
+  dashen: 'dashen',
+  siinqee: 'siinqee',
+  kaafi_ebirr: 'kaafi_ebirr',
+  coopay_ebirr: 'coopay_ebirr',
+  mpesa: 'mpesa',
   cbe_birr: 'cbe',
-  chapa: 'cbe', // Chapa processes via CBE
+  // NOTE: 'chapa' intentionally has no Verify.ET mapping. Chapa is a payment
+  // aggregator, not CBE; the old `chapa: 'cbe'` mapping could "verify" a Chapa
+  // reference against an unrelated CBE receipt.
 };
 
 @Injectable()
@@ -132,8 +142,79 @@ export class VerifyEtService {
       );
     }
 
-    const result: VerifyEtBankResponse = (await response.json()) as VerifyEtBankResponse;
-    return result;
+    const raw: any = await response.json();
+
+    // Support both legacy/mocked flat shape and live Verify.ET array/verification shape
+    if (typeof raw?.status === 'string' && raw?.data && !Array.isArray(raw.data)) {
+      return raw as VerifyEtBankResponse;
+    }
+
+    const entry = Array.isArray(raw?.data)
+      ? raw.data[0]
+      : (raw?.verification?.result ?? raw?.data ?? {});
+    const rawStatus: string =
+      raw?.verification?.status ?? entry?.status ?? (raw?.success ? 'verified' : 'failed');
+    const isVerified =
+      raw?.verification?.verified === true ||
+      entry?.verified === true ||
+      rawStatus === 'verified' ||
+      rawStatus === 'success';
+
+    const normalizedStatus: VerifyEtBankResponse['status'] = isVerified
+      ? 'verified'
+      : rawStatus === 'refunded'
+      ? 'refunded'
+      : 'failed';
+
+    return {
+      status: normalizedStatus,
+      transaction_id: raw?.requestId ?? entry?.receiptNumber ?? reference,
+      data: {
+        // Spread the raw entry first so the normalized fields below always win
+        // (previously `...entry` could override the converted amount).
+        ...entry,
+        amount: Number(entry?.amount ?? entry?.settledAmount ?? 0),
+        sender: entry?.sender ?? entry?.payer ?? entry?.senderName ?? entry?.payerName ?? '',
+        provider: entry?.bank ?? bank,
+        errorMessage: raw?.message ?? raw?.error?.message ?? rawStatus,
+      },
+    };
+  }
+
+  /**
+   * Verify that the bank/mobile sender full name matches the CampusFlow user's displayName.
+   * Handles Ethiopian bank formatting differences (case, extra spaces, middle/grandfather name).
+   */
+  verifySenderFullNameMatch(
+    senderName: string | undefined | null,
+    userFullName: string,
+  ): { matched: boolean; senderName: string } {
+    const cleanSender = (senderName || '').trim();
+    const tokenize = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((t) => t.length >= 2);
+
+    const senderTokens = tokenize(cleanSender);
+    const userTokens = tokenize(userFullName);
+
+    if (senderTokens.length === 0 || userTokens.length === 0) {
+      return { matched: false, senderName: cleanSender };
+    }
+
+    const senderSet = new Set(senderTokens);
+    const userSet = new Set(userTokens);
+
+    const allUserTokensInSender = userTokens.every((t) => senderSet.has(t));
+    const allSenderTokensInUser =
+      senderTokens.length >= 2 && senderTokens.every((t) => userSet.has(t));
+
+    return {
+      matched: allUserTokensInSender || allSenderTokensInUser,
+      senderName: cleanSender,
+    };
   }
 
   /**

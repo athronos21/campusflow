@@ -9,9 +9,19 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiConsumes, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { diskStorage } from 'multer';
-import { extname, join } from 'path';
+import { join } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+
+// The stored extension is derived from the validated MIME type, never from the
+// client-supplied filename. Otherwise an "image/png" upload named x.html is
+// served back as HTML from /uploads (stored XSS / free file hosting).
+const MIME_EXTENSIONS: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+};
 
 const uploadDir = join(process.cwd(), 'uploads');
 if (!existsSync(uploadDir)) {
@@ -43,7 +53,7 @@ export class UploadController {
         destination: uploadDir,
         filename: (req, file, cb) => {
           const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-          const ext = extname(file.originalname);
+          const ext = MIME_EXTENSIONS[file.mimetype] ?? '.bin';
           cb(null, `img-${uniqueSuffix}${ext}`);
         },
       }),
@@ -51,8 +61,8 @@ export class UploadController {
         fileSize: 5 * 1024 * 1024, // 5MB limit
       },
       fileFilter: (req, file, cb) => {
-        if (!file.mimetype.match(/\/(jpg|jpeg|png|webp|gif)$/)) {
-          return cb(new BadRequestException('Only image files (jpg, jpeg, png, webp) are permitted'), false);
+        if (!MIME_EXTENSIONS[file.mimetype]) {
+          return cb(new BadRequestException('Only image files (jpg, jpeg, png, webp, gif) are permitted'), false);
         }
         cb(null, true);
       },

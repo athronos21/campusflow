@@ -5,6 +5,20 @@ import { randomBytes } from 'crypto';
 import { generateTelebirrSignature, verifyTelebirrSignature, verifyCbeBirrSignature } from './gateway-crypto';
 import { VerifyEtService, PROVIDER_TO_BANK_MAP } from './verify-et.service';
 
+/**
+ * Gateway secrets must never silently fall back to the public development
+ * values in production. Startup (main.ts) also validates these, but this
+ * guards any code path that runs before a full bootstrap.
+ */
+export function gatewaySecret(name: string, devFallback: string): string {
+  const value = process.env[name]?.trim();
+  if (value) return value;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(`${name} must be configured in production (refusing to use the development default)`);
+  }
+  return devFallback;
+}
+
 @Injectable()
 export class PaymentsService {
   private readonly verifyEt: VerifyEtService;
@@ -66,7 +80,7 @@ export class PaymentsService {
 
     const gatewayMode = process.env.PAYMENT_GATEWAY_MODE || 'simulation';
     const telebirrAppId = process.env.TELEBIRR_APP_ID || 'CAMPUSFLOW_HU_SANDBOX';
-    const telebirrAppKey = process.env.TELEBIRR_APP_KEY || 'hu_telebirr_dev_secret_key_2026';
+    const telebirrAppKey = gatewaySecret('TELEBIRR_APP_KEY', 'hu_telebirr_dev_secret_key_2026');
     const telebirrShortCode = process.env.TELEBIRR_SHORT_CODE || '251911223344';
 
     let instructions = '';
@@ -156,12 +170,13 @@ export class PaymentsService {
 
   async handleWebhook(dto: PaymentWebhookDto) {
     const gatewayMode = process.env.PAYMENT_GATEWAY_MODE || 'simulation';
-    const telebirrAppKey = process.env.TELEBIRR_APP_KEY || 'hu_telebirr_dev_secret_key_2026';
-    const cbeSecret = process.env.CBE_BIRR_API_KEY || 'hu_cbe_dev_secret_key_2026';
+    const telebirrAppKey = gatewaySecret('TELEBIRR_APP_KEY', 'hu_telebirr_dev_secret_key_2026');
+    const cbeSecret = gatewaySecret('CBE_BIRR_API_KEY', 'hu_cbe_dev_secret_key_2026');
 
-    // SECURITY: Signature verification is MANDATORY in production
-    if (!dto.signature && gatewayMode === 'live') {
-      throw new UnauthorizedException('Webhook signature is required in production mode');
+    // SECURITY: signature verification is mandatory in every non-simulation
+    // mode (sandbox included). Only local simulation may skip it.
+    if (!dto.signature && gatewayMode !== 'simulation') {
+      throw new UnauthorizedException('Webhook signature is required');
     }
 
     if (dto.signature) {
@@ -261,6 +276,20 @@ export class PaymentsService {
 
       // Process successful payment with provider confirmation
       const updated = await this.prisma.$transaction(async (tx) => {
+        // Never mark a cancelled/rejected order as paid: the customer would be
+        // charged for goods that cannot be handed over.
+        if (payment.orderId) {
+          const existingOrder = await tx.order.findUnique({ where: { id: payment.orderId } });
+          if (
+            existingOrder &&
+            (existingOrder.status === 'cancelled' || existingOrder.status === 'rejected')
+          ) {
+            throw new BadRequestException(
+              `Order ${payment.orderId} is ${existingOrder.status} and cannot be marked paid`,
+            );
+          }
+        }
+
         const updatedPayment = await tx.payment.update({
           where: { id: payment.id },
           data: { status: 'paid' },

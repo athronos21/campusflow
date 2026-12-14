@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { TransportService } from './transport.service';
-import { SearchTripsQueryDto, CreateTicketReservationDto, RegisterDriverDto } from './dto/transport.dto';
+import { SearchTripsQueryDto, CreateTicketReservationDto, RegisterDriverDto, CreateDriverTripDto } from './dto/transport.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 
 @ApiTags('Transport & Ticketing')
@@ -77,7 +77,7 @@ export class TransportController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Create a driver trip' })
-  createDriverTrip(@Request() req: any, @Body() dto: any) {
+  createDriverTrip(@Request() req: any, @Body() dto: CreateDriverTripDto) {
     return this.transportService.createDriverTrip(req.user.id, dto);
   }
 }

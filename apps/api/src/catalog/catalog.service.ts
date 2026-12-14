@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateProductDto, ProductQueryDto } from '@campusflow/contracts';
 
@@ -13,6 +13,47 @@ function serializeProduct(product: any) {
 @Injectable()
 export class CatalogService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * AUTHORIZATION: only the business owner, its staff, or a campus admin may
+   * manage a business's catalog. Without this any authenticated user could
+   * add products to (or take products offline for) another merchant.
+   */
+  private async assertBusinessAccess(businessId: string, requestingUserId: string, userRoles: string[]) {
+    const business = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      include: { staff: true },
+    });
+    if (!business) {
+      throw new NotFoundException('Business not found');
+    }
+    const allowed =
+      business.ownerId === requestingUserId ||
+      business.staff.some((member) => member.userId === requestingUserId) ||
+      userRoles.includes('campus_admin');
+    if (!allowed) {
+      throw new ForbiddenException('Not authorized to manage this business');
+    }
+    return business;
+  }
+
+  private async assertProductAccess(productId: string, requestingUserId: string, userRoles: string[]) {
+    const product = await this.prisma.product.findUnique({
+      where: { id: productId },
+      include: { business: { include: { staff: true } } },
+    });
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+    const allowed =
+      product.business.ownerId === requestingUserId ||
+      product.business.staff.some((member) => member.userId === requestingUserId) ||
+      userRoles.includes('campus_admin');
+    if (!allowed) {
+      throw new ForbiddenException('Not authorized to manage this product');
+    }
+    return product;
+  }
 
   async findProducts(query: ProductQueryDto) {
     const products = await this.prisma.product.findMany({
@@ -41,7 +82,8 @@ export class CatalogService {
     return products.map(serializeProduct);
   }
 
-  async createProduct(businessId: string, dto: CreateProductDto) {
+  async createProduct(businessId: string, dto: CreateProductDto, requestingUserId: string, userRoles: string[] = []) {
+    await this.assertBusinessAccess(businessId, requestingUserId, userRoles);
     const product = await this.prisma.product.create({
       data: {
         businessId,
@@ -59,7 +101,8 @@ export class CatalogService {
     return serializeProduct(product);
   }
 
-  async toggleAvailability(id: string, isAvailable: boolean) {
+  async toggleAvailability(id: string, isAvailable: boolean, requestingUserId: string, userRoles: string[] = []) {
+    await this.assertProductAccess(id, requestingUserId, userRoles);
     const product = await this.prisma.product.update({
       where: { id },
       data: { isAvailable },
@@ -68,7 +111,8 @@ export class CatalogService {
     return serializeProduct(product);
   }
 
-  async updatePhoto(id: string, imageUrl: string) {
+  async updatePhoto(id: string, imageUrl: string, requestingUserId: string, userRoles: string[] = []) {
+    await this.assertProductAccess(id, requestingUserId, userRoles);
     const product = await this.prisma.product.update({
       where: { id },
       data: { imageUrl },

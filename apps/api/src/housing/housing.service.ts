@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateHousingListingDto, RequestHousingViewingDto } from './dto/housing.dto';
+import { parseMinorUnits } from '../common/utils/money';
 
 @Injectable()
 export class HousingService {
@@ -54,7 +55,7 @@ export class HousingService {
         description: dto.description,
         location: dto.location,
         propertyType: dto.propertyType || 'room',
-        rentMinor: BigInt(dto.rentMinor),
+        rentMinor: parseMinorUnits(dto.rentMinor, 'rentMinor'),
         currency: 'ETB',
         hasWater: dto.hasWater ?? true,
         hasElectricity: dto.hasElectricity ?? true,

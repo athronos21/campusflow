@@ -1,10 +1,22 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { InitiateWalletTransferDto, TopupWalletDto } from '@campusflow/contracts';
+import {
+  InitiateWalletTransferDto,
+  TopupWalletDto,
+  VerifyWalletTopupDto,
+  VerifyWalletTopupSchema,
+} from '@campusflow/contracts';
+import {
+  VerifyEtService,
+  PROVIDER_TO_BANK_MAP,
+} from '../payments/verify-et.service';
 
 @Injectable()
 export class WalletService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly verifyEt: VerifyEtService,
+  ) {}
 
   async getMyWallet(userId: string) {
     let wallet = await this.prisma.wallet.findUnique({
@@ -147,14 +159,20 @@ export class WalletService {
         throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
       }
 
-      // 5. Update recipient wallet
-      await tx.wallet.update({
-        where: { id: recipientWallet.id },
+      // 5. Update recipient wallet (optimistic lock guard)
+      const updatedRecipient = await tx.wallet.updateMany({
+        where: {
+          id: recipientWallet.id,
+          version: recipientWallet.version,
+        },
         data: {
           balanceMinor: recipientNewBalance,
           version: { increment: 1 },
         },
       });
+      if (updatedRecipient.count === 0) {
+        throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+      }
 
       // 6. Record transaction and balanced ledger entries
       const referenceNumber = `TXN-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -334,5 +352,492 @@ export class WalletService {
         completedAt: transaction.completedAt?.toISOString(),
       };
     });
+  }
+
+  async verifyAndTopup(userId: string, dto: VerifyWalletTopupDto) {
+    const parsedResult = VerifyWalletTopupSchema.safeParse(dto);
+    if (!parsedResult.success) {
+      throw new BadRequestException(
+        parsedResult.error.errors[0]?.message || 'Invalid top-up verification payload',
+      );
+    }
+
+    const parsed = parsedResult.data;
+    const bank = PROVIDER_TO_BANK_MAP[parsed.provider];
+    if (!bank) {
+      throw new BadRequestException(`Unsupported payment provider: ${parsed.provider}`);
+    }
+
+    const idempotencyKey = `topup:${bank}:${parsed.reference}`;
+    const existingTx = await this.prisma.walletTransaction.findUnique({
+      where: { idempotencyKey },
+    });
+    if (existingTx) {
+      throw new BadRequestException('This payment reference has already been redeemed');
+    }
+
+    const amountMinor = BigInt(parsed.amountMinor.toString());
+    const gatewayMode = process.env.PAYMENT_GATEWAY_MODE || 'simulation';
+    if (gatewayMode !== 'simulation') {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { displayName: true },
+      });
+      if (!user) {
+        throw new NotFoundException('User account not found');
+      }
+
+      const verifyResult = await this.verifyEt.verifyPayment(
+        parsed.provider,
+        parsed.reference,
+        amountMinor,
+      );
+      if (verifyResult.status !== 'verified') {
+        const detail = (verifyResult.data as any)?.errorMessage;
+        throw new BadRequestException(
+          detail || `Payment verification status is '${verifyResult.status}'`,
+        );
+      }
+      const amountCheck = this.verifyEt.crossCheckAmount(verifyResult, amountMinor);
+      if (!amountCheck.matched) {
+        throw new BadRequestException(
+          `Verified payment amount (${amountCheck.verifiedAmountMinor.toString()}) does not match requested amount (${amountMinor.toString()})`,
+        );
+      }
+
+      const nameCheck = this.verifyEt.verifySenderFullNameMatch(
+        verifyResult.data?.sender,
+        user.displayName,
+      );
+      if (!nameCheck.matched) {
+        throw new BadRequestException(
+          `Sender full name (${nameCheck.senderName || 'unavailable'}) does not match your account full name (${user.displayName})`,
+        );
+      }
+    }
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+      let wallet = await tx.wallet.findUnique({
+        where: { userId },
+      });
+
+      if (!wallet) {
+        const membership = await tx.campusMembership.findFirst({
+          where: { userId },
+        });
+        const campusId =
+          membership?.campusId ||
+          (await tx.campus.findFirst({ where: { isActive: true } }))?.id ||
+          (await tx.campus.findFirst())?.id;
+        if (!campusId) {
+          throw new NotFoundException('No active campus found for user wallet');
+        }
+
+        wallet = await tx.wallet.create({
+          data: {
+            userId,
+            campusId,
+            walletType: 'student',
+            currency: 'ETB',
+            balanceMinor: 0n,
+            status: 'active',
+          },
+        });
+      }
+
+      if (wallet.status !== 'active') {
+        throw new BadRequestException('Wallet is not active');
+      }
+
+      const newBalance = wallet.balanceMinor + amountMinor;
+      const updatedWallet = await tx.wallet.updateMany({
+        where: {
+          id: wallet.id,
+          version: wallet.version,
+        },
+        data: {
+          balanceMinor: newBalance,
+          version: { increment: 1 },
+        },
+      });
+      if (updatedWallet.count === 0) {
+        throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+      }
+
+      const referenceNumber = `TOPUP-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const txRecord = await tx.walletTransaction.create({
+        data: {
+          campusId: wallet.campusId,
+          referenceNumber,
+          idempotencyKey,
+          category: 'topup_bank',
+          state: 'succeeded',
+          amountMinor,
+          feeMinor: 0n,
+          currency: wallet.currency,
+          description: `Wallet top-up via ${bank.toUpperCase()} (${parsed.reference})`,
+          completedAt: new Date(),
+        },
+      });
+
+      await tx.ledgerEntry.create({
+        data: {
+          transactionId: txRecord.id,
+          walletId: wallet.id,
+          entryType: 'credit',
+          amountMinor,
+          currency: wallet.currency,
+          balanceAfter: newBalance,
+        },
+      });
+
+      return {
+        success: true,
+        referenceNumber: txRecord.referenceNumber,
+        provider: parsed.provider,
+        bank,
+        amountMinor: amountMinor.toString(),
+        balanceMinor: newBalance.toString(),
+        currency: wallet.currency,
+        completedAt: txRecord.completedAt?.toISOString(),
+      };
+      });
+    } catch (err: any) {
+      // The unique index on idempotencyKey is the real guard against double
+      // redemption when two requests race past the findUnique check above.
+      if (err?.code === 'P2002') {
+        throw new BadRequestException('This payment reference has already been redeemed');
+      }
+      throw err;
+    }
+  }
+
+  async payOrderFromWallet(userId: string, orderId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { id: orderId },
+        include: { business: true },
+      });
+      if (!order) {
+        throw new NotFoundException('Order not found');
+      }
+      if (order.customerId !== userId) {
+        throw new BadRequestException('You can only pay for your own orders');
+      }
+      if (order.paymentStatus === 'paid') {
+        throw new BadRequestException('Order is already paid');
+      }
+      if (order.status === 'cancelled' || order.status === 'rejected') {
+        throw new BadRequestException(`Order is ${order.status} and cannot be paid`);
+      }
+
+      const buyerFee = order.feeMinor;
+      const merchantFee = order.merchantFeeMinor;
+      const totalDebit = order.totalMinor;
+      const merchantCredit = order.subtotalMinor - merchantFee;
+      const platformFeeCredit = buyerFee + merchantFee;
+
+      if (merchantCredit < 0n) {
+        throw new BadRequestException('Invalid order fee configuration');
+      }
+
+      const studentWallet = await tx.wallet.findUnique({
+        where: { userId },
+      });
+      if (
+        !studentWallet ||
+        studentWallet.status !== 'active' ||
+        studentWallet.balanceMinor < totalDebit
+      ) {
+        throw new BadRequestException('Insufficient wallet balance');
+      }
+
+      let merchantWallet = await tx.wallet.findFirst({
+        where: { businessId: order.businessId },
+      });
+      if (!merchantWallet) {
+        merchantWallet = await tx.wallet.create({
+          data: {
+            campusId: order.campusId,
+            businessId: order.businessId,
+            walletType: 'merchant',
+            currency: order.currency,
+            balanceMinor: 0n,
+            status: 'active',
+          },
+        });
+      }
+
+      let systemFeeWallet = await tx.wallet.findFirst({
+        where: { campusId: order.campusId, walletType: 'system_fee' },
+      });
+      if (!systemFeeWallet) {
+        systemFeeWallet = await tx.wallet.create({
+          data: {
+            campusId: order.campusId,
+            walletType: 'system_fee',
+            currency: order.currency,
+            balanceMinor: 0n,
+            status: 'active',
+          },
+        });
+      }
+
+      const newStudentBalance = studentWallet.balanceMinor - totalDebit;
+      const newMerchantBalance = merchantWallet.balanceMinor + merchantCredit;
+      const newSystemFeeBalance = systemFeeWallet.balanceMinor + platformFeeCredit;
+
+      const updatedStudent = await tx.wallet.updateMany({
+        where: {
+          id: studentWallet.id,
+          version: studentWallet.version,
+          balanceMinor: { gte: totalDebit },
+        },
+        data: {
+          balanceMinor: newStudentBalance,
+          version: { increment: 1 },
+        },
+      });
+      if (updatedStudent.count === 0) {
+        throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+      }
+
+      const updatedMerchant = await tx.wallet.updateMany({
+        where: {
+          id: merchantWallet.id,
+          version: merchantWallet.version,
+        },
+        data: {
+          balanceMinor: newMerchantBalance,
+          version: { increment: 1 },
+        },
+      });
+      if (updatedMerchant.count === 0) {
+        throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+      }
+
+      const updatedSystemFee = await tx.wallet.updateMany({
+        where: {
+          id: systemFeeWallet.id,
+          version: systemFeeWallet.version,
+        },
+        data: {
+          balanceMinor: newSystemFeeBalance,
+          version: { increment: 1 },
+        },
+      });
+      if (updatedSystemFee.count === 0) {
+        throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+      }
+
+      const referenceNumber = `PAY-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const txRecord = await tx.walletTransaction.create({
+        data: {
+          campusId: order.campusId,
+          referenceNumber,
+          category: 'merchant_payment',
+          state: 'succeeded',
+          amountMinor: totalDebit,
+          feeMinor: platformFeeCredit,
+          currency: order.currency,
+          description: `Wallet payment for order ${order.id}`,
+          completedAt: new Date(),
+        },
+      });
+
+      await tx.ledgerEntry.create({
+        data: {
+          transactionId: txRecord.id,
+          walletId: studentWallet.id,
+          entryType: 'debit',
+          amountMinor: totalDebit,
+          currency: order.currency,
+          balanceAfter: newStudentBalance,
+        },
+      });
+
+      await tx.ledgerEntry.create({
+        data: {
+          transactionId: txRecord.id,
+          walletId: merchantWallet.id,
+          entryType: 'credit',
+          amountMinor: merchantCredit,
+          currency: order.currency,
+          balanceAfter: newMerchantBalance,
+        },
+      });
+
+      await tx.ledgerEntry.create({
+        data: {
+          transactionId: txRecord.id,
+          walletId: systemFeeWallet.id,
+          entryType: 'credit',
+          amountMinor: platformFeeCredit,
+          currency: order.currency,
+          balanceAfter: newSystemFeeBalance,
+        },
+      });
+
+      await tx.order.update({
+        where: { id: order.id },
+        data: { paymentStatus: 'paid' },
+      });
+
+      await tx.payment.create({
+        data: {
+          orderId: order.id,
+          walletId: studentWallet.id,
+          walletTransactionId: txRecord.id,
+          provider: 'wallet',
+          providerReference: txRecord.referenceNumber,
+          amountMinor: totalDebit,
+          currency: order.currency,
+          status: 'paid',
+        },
+      });
+
+      return {
+        success: true,
+        orderId: order.id,
+        totalDebitedMinor: totalDebit.toString(),
+        buyerFeeMinor: buyerFee.toString(),
+        merchantFeeMinor: merchantFee.toString(),
+        newBalanceMinor: newStudentBalance.toString(),
+        referenceNumber: txRecord.referenceNumber,
+      };
+    });
+  }
+
+  /**
+   * Reverse a wallet-funded order payment inside the caller's transaction.
+   *
+   * Must run in the same transaction that cancels the order so a crash cannot
+   * leave money debited without a refund (or vice versa). Only ledger-funded
+   * ("wallet") payments can be reversed here; gateway payments are held by the
+   * provider and must be refunded there first.
+   */
+  async refundOrderPaymentInTx(tx: any, order: any): Promise<{ referenceNumber: string; refundedMinor: bigint }> {
+    if (order.paymentStatus !== 'paid') {
+      throw new BadRequestException('Order is not paid; nothing to refund');
+    }
+
+    const payment = await tx.payment.findFirst({
+      where: { orderId: order.id, status: 'paid' },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!payment) {
+      throw new BadRequestException('No paid transaction found for this order');
+    }
+    if (payment.provider !== 'wallet') {
+      throw new BadRequestException(
+        `Order was paid via ${payment.provider}. Refund it through the provider before cancelling.`,
+      );
+    }
+
+    const totalRefund = order.totalMinor as bigint;
+    const merchantFee = order.merchantFeeMinor as bigint;
+    const buyerFee = order.feeMinor as bigint;
+    const merchantReversal = order.subtotalMinor - merchantFee;
+    const platformFeeReversal = buyerFee + merchantFee;
+
+    const studentWallet = await tx.wallet.findUnique({ where: { userId: order.customerId } });
+    const merchantWallet = await tx.wallet.findFirst({ where: { businessId: order.businessId } });
+    const systemFeeWallet = await tx.wallet.findFirst({
+      where: { campusId: order.campusId, walletType: 'system_fee' },
+    });
+
+    if (!studentWallet || !merchantWallet || !systemFeeWallet) {
+      throw new NotFoundException('Wallet required for the refund is missing');
+    }
+    if (merchantWallet.balanceMinor < merchantReversal) {
+      throw new BadRequestException('Merchant wallet balance is insufficient to refund this order');
+    }
+    if (systemFeeWallet.balanceMinor < platformFeeReversal) {
+      throw new BadRequestException('System fee wallet balance is insufficient to refund this order');
+    }
+
+    const newStudentBalance = studentWallet.balanceMinor + totalRefund;
+    const newMerchantBalance = merchantWallet.balanceMinor - merchantReversal;
+    const newSystemFeeBalance = systemFeeWallet.balanceMinor - platformFeeReversal;
+
+    const studentUpdate = await tx.wallet.updateMany({
+      where: { id: studentWallet.id, version: studentWallet.version },
+      data: { balanceMinor: newStudentBalance, version: { increment: 1 } },
+    });
+    if (studentUpdate.count === 0) {
+      throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+    }
+
+    const merchantUpdate = await tx.wallet.updateMany({
+      where: {
+        id: merchantWallet.id,
+        version: merchantWallet.version,
+        balanceMinor: { gte: merchantReversal },
+      },
+      data: { balanceMinor: newMerchantBalance, version: { increment: 1 } },
+    });
+    if (merchantUpdate.count === 0) {
+      throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+    }
+
+    const systemFeeUpdate = await tx.wallet.updateMany({
+      where: {
+        id: systemFeeWallet.id,
+        version: systemFeeWallet.version,
+        balanceMinor: { gte: platformFeeReversal },
+      },
+      data: { balanceMinor: newSystemFeeBalance, version: { increment: 1 } },
+    });
+    if (systemFeeUpdate.count === 0) {
+      throw new BadRequestException('Concurrent wallet transaction conflict. Please retry.');
+    }
+
+    const referenceNumber = `REFUND-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    await tx.walletTransaction.create({
+      data: {
+        campusId: order.campusId,
+        referenceNumber,
+        category: 'refund',
+        state: 'succeeded',
+        amountMinor: totalRefund,
+        feeMinor: BigInt(0),
+        currency: order.currency,
+        description: `Refund for cancelled order ${order.id}`,
+        completedAt: new Date(),
+        entries: {
+          create: [
+            {
+              walletId: studentWallet.id,
+              entryType: 'credit',
+              amountMinor: totalRefund,
+              currency: order.currency,
+              balanceAfter: newStudentBalance,
+            },
+            {
+              walletId: merchantWallet.id,
+              entryType: 'debit',
+              amountMinor: merchantReversal,
+              currency: order.currency,
+              balanceAfter: newMerchantBalance,
+            },
+            {
+              walletId: systemFeeWallet.id,
+              entryType: 'debit',
+              amountMinor: platformFeeReversal,
+              currency: order.currency,
+              balanceAfter: newSystemFeeBalance,
+            },
+          ],
+        },
+      },
+    });
+
+    await tx.payment.updateMany({
+      where: { orderId: order.id, status: 'paid' },
+      data: { status: 'refunded' },
+    });
+
+    return { referenceNumber, refundedMinor: totalRefund };
   }
 }

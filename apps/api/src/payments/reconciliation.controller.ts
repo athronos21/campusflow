@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ReconciliationService } from './reconciliation.service';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -19,7 +19,7 @@ export class ReconciliationController {
   ) {
     // Only admins can access reconciliation
     if (!user.roles.includes('campus_admin')) {
-      throw new Error('Not authorized: admin access required');
+      throw new ForbiddenException('Not authorized: admin access required');
     }
     return this.reconciliationService.generateDailyReport(date);
   }
@@ -31,7 +31,7 @@ export class ReconciliationController {
     @Query('days') days?: string,
   ) {
     if (!user.roles.includes('campus_admin')) {
-      throw new Error('Not authorized: admin access required');
+      throw new ForbiddenException('Not authorized: admin access required');
     }
     return this.reconciliationService.getReconciliationSummary(parseInt(days) || 7);
   }
