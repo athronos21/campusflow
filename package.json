@@ -16,6 +16,7 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:build": "powershell -ExecutionPolicy Bypass -File scripts/build-database.ps1",
     "check:health": "ts-node scripts/doctor.ts",

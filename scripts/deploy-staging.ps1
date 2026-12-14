@@ -36,13 +36,13 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "Docker compose configuration is valid." -ForegroundColor Green
 
 # 3. Database Schema Sync & Seed
-Write-Host "`n[3/5] Syncing Database Schema and Seed Data..." -ForegroundColor Yellow
-pnpm.cmd db:push
+Write-Host "`n[3/5] Applying Database Migrations and Seed Data..." -ForegroundColor Yellow
+pnpm.cmd db:deploy
 if ($LASTEXITCODE -ne 0) {
-    Write-Warning "db:push encountered an issue or requires active Postgres connection."
-} else {
-    Write-Host "Database schema push successful." -ForegroundColor Green
+    Write-Error "prisma migrate deploy failed. If this database predates the migration history, baseline it first: prisma migrate resolve --applied <migration-name> for each existing migration."
+    exit 1
 }
+Write-Host "Database migrations applied." -ForegroundColor Green
 
 pnpm.cmd db:seed
 if ($LASTEXITCODE -ne 0) {

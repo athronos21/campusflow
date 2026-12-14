@@ -42,6 +42,13 @@ COPY --from=builder /app/apps/web/.next ./apps/web/.next
 COPY --from=builder /app/apps/web/public ./apps/web/public
 COPY --from=builder /app/apps/web/next.config.mjs ./apps/web/next.config.mjs
 
+# Non-root runtime user (Next writes its runtime cache under .next).
+RUN chown -R node:node /app
+USER node
+
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1
 
 CMD ["pnpm", "--filter", "@campusflow/web", "start"]

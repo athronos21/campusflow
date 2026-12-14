@@ -60,19 +60,19 @@ jobs:
       - name: Install Monorepo Dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate Prisma Client & Push Database Schema
+      - name: Generate Prisma Client & Apply Migrations
         env:
           DATABASE_URL: postgresql://campusflow:campusflow_dev_password@localhost:5432/campusflow_db?schema=public
         run: |
           pnpm db:generate
-          pnpm db:push
+          pnpm db:deploy
           pnpm db:seed
 
       - name: Run Turborepo Typecheck
         run: pnpm typecheck
 
-      - name: Run Web Linter
-        run: pnpm --filter @campusflow/web lint
+      - name: Run Linters
+        run: pnpm lint
 
       - name: Run Contract Invariant Tests
         run: pnpm test:contracts

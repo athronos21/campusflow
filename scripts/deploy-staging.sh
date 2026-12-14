@@ -28,9 +28,9 @@ docker compose -f docker-compose.prod.yml config > /dev/null
 echo "✅ Docker compose configuration is valid."
 
 # 3. Database Schema Sync & Seed
-echo -e "\n[3/5] Syncing Database Schema and Seed Data..."
+echo -e "\n[3/5] Applying Database Migrations and Seed Data..."
 if command -v pnpm &> /dev/null; then
-    pnpm db:push || echo "⚠️  db:push completed with warnings."
+    pnpm db:deploy || { echo "❌ prisma migrate deploy failed. If this database predates the migration history, baseline it with 'prisma migrate resolve --applied <migration-name>' first."; exit 1; }
     pnpm db:seed || echo "⚠️  db:seed completed with warnings."
 else
     echo "ℹ️  pnpm not in host PATH, database will be initialized inside container."
