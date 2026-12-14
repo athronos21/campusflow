@@ -1,5 +1,13 @@
 # Security Audit Verification
 
+> **SUPERSEDED (2026-12-14):** An independent re-audit of the whole project found
+> that several "FIXED" claims below were inaccurate at the time of writing
+> (notably payments verification, SSE authentication, seat reuse, idempotency,
+> ESLint and structured logging). Those issues have since been fixed in code in
+> commits `79f7efb`, `ec63005`, `2a9cbae`, `19d834a`, `d60798b` and `0859bfe`.
+> Treat this document as history, not as current status; the authoritative
+> source is the code and its tests.
+
 **Date:** 2026-12-10  
 **Original Audit:** Comprehensive 10-Part Technical Audit (commit 90be3b9d)  
 **Remediation Branch:** feat/merchant-business-types

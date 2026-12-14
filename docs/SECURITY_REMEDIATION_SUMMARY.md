@@ -1,5 +1,11 @@
 # CampusFlow Security Remediation Summary
 
+> **SUPERSEDED (2026-12-14):** An independent re-audit of the whole project
+> found that several items marked complete here did not hold (payments
+> verification, SSE authentication, seat reuse, idempotency, ESLint, logging).
+> They have since been fixed in code; see the banner in
+> `SECURITY_AUDIT_VERIFICATION.md`. Treat this document as history.
+
 **Date:** 2026-12-10  
 **Branch:** feat/merchant-business-types  
 **Reference Audit:** Comprehensive 10-Part Technical Audit (commit 90be3b9d)
